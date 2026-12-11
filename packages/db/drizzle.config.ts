@@ -7,6 +7,7 @@ export default defineConfig({
   dbCredentials: {
     url: process.env.DATABASE_URL ?? 'postgresql://radar:radar@localhost:5432/radar',
   },
+  casing: 'snake_case',
   strict: true,
   verbose: true,
 });

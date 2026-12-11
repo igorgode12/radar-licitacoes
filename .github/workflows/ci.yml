@@ -59,4 +59,4 @@ jobs:
         run: pnpm --filter @radar/db migrate
 
       - name: Testes ponta a ponta (API + Postgres + Redis)
-        run: pnpm turbo run test:e2e
+        run: pnpm test:e2e

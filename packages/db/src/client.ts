@@ -8,7 +8,7 @@ export type Database = ReturnType<typeof createDb>['db'];
 /** Cria a conexão com o PostgreSQL. Quem cria é responsável por chamar `close()`. */
 export function createDb(databaseUrl: string, options: { max?: number } = {}) {
   const client = postgres(databaseUrl, { max: options.max ?? 10 });
-  const db = drizzle(client, { schema });
+  const db = drizzle(client, { schema, casing: 'snake_case' });
   return {
     db,
     close: () => client.end({ timeout: 5 }),

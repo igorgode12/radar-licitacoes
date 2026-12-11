@@ -8,8 +8,10 @@ import { QUEUES, type HeartbeatJob } from './queues.js';
 export class SistemaProcessor extends WorkerHost {
   private readonly logger = new Logger(SistemaProcessor.name);
 
+  /** Latência = quanto o job esperou além do horário agendado. */
   async process(job: Job<HeartbeatJob>): Promise<{ latenciaMs: number }> {
-    const latenciaMs = Date.now() - new Date(job.data.enviadoEm).getTime();
+    const agendadoPara = job.timestamp + (job.opts.delay ?? 0);
+    const latenciaMs = Math.max(0, Date.now() - agendadoPara);
     this.logger.log(`batimento recebido (latência ${latenciaMs} ms)`);
     return { latenciaMs };
   }

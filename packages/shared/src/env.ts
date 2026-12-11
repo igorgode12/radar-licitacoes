@@ -12,6 +12,9 @@ export const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   API_PORT: z.coerce.number().int().positive().default(3001),
+  /** Liga/desliga a coleta agendada no worker (útil em desenvolvimento). */
+  COLETA_ATIVA: z.stringbool().default(true),
+  COLETA_INTERVALO_HORAS: z.coerce.number().positive().default(12),
 });
 
 export type Env = z.infer<typeof envSchema>;

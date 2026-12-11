@@ -1,11 +1,15 @@
 /**
- * Nomes das filas do sistema. Cada etapa do pipeline de IA vira uma fila
- * (ver docs/PLANEJAMENTO.md §5). Na fase 0 só existe a fila "sistema",
- * usada para provar que a infraestrutura de filas funciona.
+ * Nomes das filas do sistema. Cada etapa do pipeline vira uma fila
+ * (ver docs/PLANEJAMENTO.md §5).
  */
 export const QUEUES = {
   sistema: 'sistema',
-  // fase 1+: coleta, documentos, triagem, analise, alertas
+  /** Varredura das licitações abertas no PNCP (agendada). */
+  coleta: 'coleta',
+  /** Itens e documentos de cada licitação (uma tarefa por licitação, com limite de ritmo). */
+  detalhes: 'detalhes',
 } as const;
 
 export type HeartbeatJob = { enviadoEm: string };
+export type ColetaJob = { limitePaginas?: number };
+export type DetalheJob = { licitacaoId: number };

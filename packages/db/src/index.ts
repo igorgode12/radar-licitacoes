@@ -1,2 +1,19 @@
 export * from './client.js';
 export * as schema from './schema.js';
+export type * from './schema.js';
+/** Operadores do Drizzle reexportados, para os apps usarem a mesma instância. */
+export {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';

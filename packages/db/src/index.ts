@@ -1,4 +1,5 @@
 export * from './client.js';
+export * from './custos.js';
 export * as schema from './schema.js';
 export type * from './schema.js';
 /** Operadores do Drizzle reexportados, para os apps usarem a mesma instância. */

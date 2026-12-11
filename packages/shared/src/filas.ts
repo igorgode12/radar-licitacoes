@@ -7,3 +7,10 @@ export type EditalJob = { licitacaoId: number };
 
 /** Um job por licitação: pedir a leitura duas vezes não duplica o trabalho. */
 export const idJobEdital = (licitacaoId: number) => `edital-${licitacaoId}`;
+
+/** Geração da ficha do edital pelo LLM (uma por licitação). */
+export const FILA_ANALISES = 'analises';
+
+export type AnaliseJob = { licitacaoId: number };
+
+export const idJobAnalise = (licitacaoId: number) => `analise-${licitacaoId}`;

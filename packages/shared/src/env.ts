@@ -19,6 +19,13 @@ export const envSchema = z.object({
   ARQUIVOS_DIR: z.string().min(1).default('data/arquivos'),
   /** Onde o modelo de embeddings (gratuito, ~120 MB) fica guardado depois de baixado. */
   MODELOS_DIR: z.string().min(1).default('data/modelos'),
+  /** Chave da API do Claude. Sem ela, a ficha e o chat ficam desligados (o resto funciona). */
+  ANTHROPIC_API_KEY: z
+    .string()
+    .optional()
+    .transform((valor) => valor?.trim() || undefined),
+  /** Teto de gasto com o LLM por dia, em dólares. Passou disso, novas chamadas são recusadas. */
+  IA_LIMITE_DIARIO_USD: z.coerce.number().nonnegative().default(1),
 });
 
 export type Env = z.infer<typeof envSchema>;

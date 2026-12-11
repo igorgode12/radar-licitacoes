@@ -153,6 +153,47 @@ export const trecho = pgTable(
   ],
 );
 
+/** Ficha do edital gerada pela IA: uma por licitação, reaproveitada por todos. */
+export const analiseEdital = pgTable('analise_edital', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  licitacaoId: bigint({ mode: 'number' })
+    .notNull()
+    .unique()
+    .references(() => licitacao.id, { onDelete: 'cascade' }),
+  /** Ficha validada pelo esquema (ver @radar/ai fichaSchema). */
+  ficha: jsonb().notNull(),
+  nota: integer().notNull(),
+  /** true quando o edital era grande demais e só o começo foi lido. */
+  textoParcial: boolean().notNull().default(false),
+  modelo: text().notNull(),
+  tokensEntrada: integer().notNull(),
+  tokensSaida: integer().notNull(),
+  custoUsd: numeric({ precision: 10, scale: 6, mode: 'number' }).notNull(),
+  criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Perguntas feitas ao edital (chat), com a resposta, as páginas citadas e o custo. */
+export const perguntaEdital = pgTable(
+  'pergunta_edital',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    licitacaoId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => licitacao.id, { onDelete: 'cascade' }),
+    pergunta: text().notNull(),
+    resposta: text().notNull(),
+    encontrou: boolean().notNull(),
+    /** [{ documentoId, documento, pagina }] dos trechos que sustentam a resposta. */
+    citacoes: jsonb().notNull(),
+    modelo: text().notNull(),
+    tokensEntrada: integer().notNull(),
+    tokensSaida: integer().notNull(),
+    custoUsd: numeric({ precision: 10, scale: 6, mode: 'number' }).notNull(),
+    criadoEm: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('pergunta_licitacao_idx').on(t.licitacaoId, t.criadoEm)],
+);
+
 /** Registro de cada execução de coleta (alimenta o painel público e ajuda a depurar). */
 export const execucaoColeta = pgTable('execucao_coleta', {
   id: bigserial({ mode: 'number' }).primaryKey(),
@@ -191,6 +232,8 @@ export type ItemLicitacao = typeof itemLicitacao.$inferSelect;
 export type NovoItemLicitacao = typeof itemLicitacao.$inferInsert;
 export type Documento = typeof documento.$inferSelect;
 export type NovoDocumento = typeof documento.$inferInsert;
+export type AnaliseEdital = typeof analiseEdital.$inferSelect;
+export type PerguntaEdital = typeof perguntaEdital.$inferSelect;
 export type Trecho = typeof trecho.$inferSelect;
 export type NovoTrecho = typeof trecho.$inferInsert;
 export type ExecucaoColeta = typeof execucaoColeta.$inferSelect;

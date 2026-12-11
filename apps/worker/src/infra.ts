@@ -1,5 +1,5 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
-import { configurarModelos, embeddingsLocais } from '@radar/ai';
+import { configurarModelos, criarModelo, embeddingsLocais } from '@radar/ai';
 import { createDb } from '@radar/db';
 import { ClientePncp } from '@radar/pncp';
 import { loadEnv } from '@radar/shared';
@@ -8,6 +8,9 @@ export const DB = Symbol('DB');
 /** Gerador de embeddings: o modelo local por padrão; nos testes, um falso e rápido. */
 export const EMBEDDINGS = Symbol('EMBEDDINGS');
 export const ARQUIVOS_DIR = Symbol('ARQUIVOS_DIR');
+/** LLM (Claude Haiku 5.5) e o teto de gasto diário com ele. */
+export const MODELO = Symbol('MODELO');
+export const LIMITE_DIARIO_USD = Symbol('LIMITE_DIARIO_USD');
 const CONEXAO = Symbol('CONEXAO');
 
 @Injectable()
@@ -34,8 +37,10 @@ class Encerramento implements OnApplicationShutdown {
       },
     },
     { provide: ARQUIVOS_DIR, useFactory: () => loadEnv().ARQUIVOS_DIR },
+    { provide: MODELO, useFactory: () => criarModelo(loadEnv().ANTHROPIC_API_KEY) },
+    { provide: LIMITE_DIARIO_USD, useFactory: () => loadEnv().IA_LIMITE_DIARIO_USD },
     Encerramento,
   ],
-  exports: [DB, ClientePncp, EMBEDDINGS, ARQUIVOS_DIR],
+  exports: [DB, ClientePncp, EMBEDDINGS, ARQUIVOS_DIR, MODELO, LIMITE_DIARIO_USD],
 })
 export class InfraModule {}

@@ -57,6 +57,10 @@ pnpm dev            # web :3000, API :3001, worker
 | `GET /licitacoes/:id/edital`          | Situação da leitura do edital (cada documento e quantos trechos)                                                                                       |
 | `POST /licitacoes/:id/edital`         | Pede a leitura do edital ao worker                                                                                                                     |
 | `GET /licitacoes/:id/edital/busca?q=` | Busca híbrida no edital: por palavras e por significado, com a página de cada trecho                                                                   |
+| `GET /licitacoes/:id/ficha`           | Ficha do edital gerada pela IA (ou a situação da geração)                                                                                              |
+| `POST /licitacoes/:id/ficha`          | Pede a ficha ao worker (fila `analises`)                                                                                                               |
+| `GET /licitacoes/:id/perguntas`       | Histórico do chat com o edital                                                                                                                         |
+| `POST /licitacoes/:id/perguntas`      | Chat: `{ "pergunta": "Qual a garantia?" }` → resposta com páginas citadas                                                                              |
 | `GET /documentos/:id/pdf`             | O PDF lido, para abrir no navegador (`#page=N`)                                                                                                        |
 
 ### Coleta
@@ -78,7 +82,23 @@ Ao pedir a leitura de uma licitação, o worker:
 
 A busca combina as duas listas com **Reciprocal Rank Fusion**: "atestado de capacidade técnica" é achado pelas palavras;
 "quando eu recebo?" é achado pelo significado, num trecho que fala de "liquidação da despesa".
-Cada resultado traz a página, com link para abrir o PDF exatamente nela. É a base do chat com citação da fase 3.
+Cada resultado traz a página, com link para abrir o PDF exatamente nela.
+
+### Análise com IA (fase 3)
+
+Modelo: **Claude Haiku 5.5** (`claude-haiku-5-5`), o mais barato, pela API oficial da Anthropic.
+
+- **Ficha do edital:** o worker relê os PDFs com marcadores `=== documento | página N ===` e pede ao modelo uma
+  ficha com **saída estruturada** (esquema Zod): resumo, prazos, documentos exigidos, requisitos, benefício ME/EPP,
+  garantia, riscos e nota 0–10. Cada item traz documento e página, e a tela abre o PDF ali. Feita uma vez por edital.
+- **Chat com o edital (RAG):** a busca híbrida acha 6 trechos, o modelo responde só com eles e diz quais usou;
+  citações inventadas são descartadas. Quando o edital não tem a resposta, ele diz que não encontrou.
+- **Custo sob controle:** cada chamada grava tokens e custo em dólar; `IA_LIMITE_DIARIO_USD` (padrão US$ 1) bloqueia
+  novas chamadas quando o gasto do dia passa do teto. Custo estimado: ~US$ 0,007 por ficha e ~US$ 0,0006 por pergunta.
+- **Sem chave, nada é cobrado:** sem `ANTHROPIC_API_KEY` a seção mostra "IA desligada". Os testes usam um modelo falso.
+
+Para ligar: crie uma conta no [Claude Console](https://platform.claude.com), defina um limite de gasto, gere uma chave e
+coloque em `ANTHROPIC_API_KEY` no `.env`.
 
 ## Scripts
 
@@ -96,7 +116,7 @@ Cada resultado traz a página, com link para abrir o PDF exatamente nela. É a b
 - [x] **Fase 0** — Fundação: monorepo, Docker, CI
 - [x] **Fase 1** — Coleta de dados do PNCP: varredura das licitações abertas, itens e documentos, API com filtros e telas de listagem e detalhe
 - [x] **Fase 2** — Leitura de editais: download, texto por página, trechos, embeddings locais e busca híbrida com citação de página
-- [ ] **Fase 3** — Agentes de triagem e análise
+- [x] **Fase 3** — Análise com IA: ficha estruturada com página de origem e chat com o edital (Claude Haiku 5.5)
 - [ ] **Fase 4** — Avaliação da IA (evals no CI)
 - [ ] **Fase 5** — Servidor MCP e alertas
 - [ ] **Fase 6** — Lançamento público

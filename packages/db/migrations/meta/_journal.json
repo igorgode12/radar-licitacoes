@@ -36,6 +36,13 @@
       "when": 1797022998786,
       "tag": "0004_busca_no_edital_sem_acento",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797025686580,
+      "tag": "0005_analise_e_chat_do_edital",
+      "breakpoints": true
     }
   ]
 }

@@ -220,7 +220,7 @@ radar-licitacoes/
 ## 10. Custos e decisões pendentes
 
 - **Embeddings (decidido na fase 2):** modelo local e gratuito `multilingual-e5-small` (384 dimensões) via transformers.js. Custo zero e nenhum dado sai do servidor; trocar por uma API depois exige só reindexar.
-- **Provedor de LLM:** decidir antes da fase 3. Opções: API paga com modelo pequeno para triagem e médio para análise. **Nada pago sem aprovação do Igor.**
+- **Provedor de LLM (decidido na fase 3):** Claude Haiku 5.5 pela API da Anthropic, o mais barato (~US$ 0,007 por ficha). O projeto é uma demonstração de portfólio; teto diário de gasto em `IA_LIMITE_DIARIO_USD`. Triagem por LLM fica para depois.
 - **Limites:** análises por dia por empresa; modo demo usa análises já prontas (custo zero por visita).
 - **Hospedagem:** começar com planos gratuitos; avaliar quando houver usuários reais.
 - **OCR** para editais escaneados: fora do MVP.

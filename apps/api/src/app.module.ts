@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
-import { configurarModelos, embeddingsLocais } from '@radar/ai';
+import { configurarModelos, criarModelo, embeddingsLocais } from '@radar/ai';
 import { loadEnv } from '@radar/shared';
+import { AnalisesController } from './analises/analises.controller.js';
+import { AnalisesService, MODELO } from './analises/analises.service.js';
 import { EditaisController } from './editais/editais.controller.js';
 import { EditaisService, EMBEDDINGS } from './editais/editais.service.js';
 import { HealthController } from './health/health.controller.js';
@@ -10,10 +12,11 @@ import { LicitacoesService } from './licitacoes/licitacoes.service.js';
 
 @Module({
   imports: [InfraModule],
-  controllers: [HealthController, LicitacoesController, EditaisController],
+  controllers: [HealthController, LicitacoesController, EditaisController, AnalisesController],
   providers: [
     LicitacoesService,
     EditaisService,
+    AnalisesService,
     // Modelo de embeddings local (gratuito); carregado só na primeira busca.
     {
       provide: EMBEDDINGS,
@@ -22,6 +25,8 @@ import { LicitacoesService } from './licitacoes/licitacoes.service.js';
         return embeddingsLocais;
       },
     },
+    // LLM (Claude Haiku 5.5). Sem ANTHROPIC_API_KEY, responde "IA desligada".
+    { provide: MODELO, useFactory: () => criarModelo(loadEnv().ANTHROPIC_API_KEY) },
   ],
 })
 export class AppModule {}

@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { buscarLicitacao } from '@/lib/api';
 import { formatarDataHora, formatarMoeda, formatarNumero, prazoRestante } from '@/lib/formatar';
 import { Edital } from './edital';
+import { AnaliseIa } from './ficha';
 
 export default function LicitacaoPage(props: PageProps<'/licitacoes/[id]'>) {
   return (
@@ -17,12 +18,25 @@ export default function LicitacaoPage(props: PageProps<'/licitacoes/[id]'>) {
         <Detalhe params={props.params} />
       </Suspense>
       <Suspense
+        fallback={
+          <div className="h-40 animate-pulse rounded-xl bg-violet-50 dark:bg-violet-950/30" />
+        }
+      >
+        <SecaoAnalise params={props.params} />
+      </Suspense>
+      <Suspense
         fallback={<div className="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />}
       >
         <SecaoEdital params={props.params} searchParams={props.searchParams} />
       </Suspense>
     </main>
   );
+}
+
+async function SecaoAnalise({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>) {
+  const { id } = await params;
+  if (!/^\d+$/.test(id)) return null;
+  return <AnaliseIa id={id} />;
 }
 
 async function SecaoEdital({ params, searchParams }: PageProps<'/licitacoes/[id]'>) {

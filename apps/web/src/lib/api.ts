@@ -152,3 +152,90 @@ export async function buscarNoEdital(id: string, pergunta: string): Promise<Resu
 export function urlPdfNaApi(documentoId: string): string {
   return `${API_URL}/documentos/${encodeURIComponent(documentoId)}/pdf`;
 }
+
+/** Ficha do edital preenchida pela IA (espelha o esquema em @radar/ai). */
+export interface FonteFicha {
+  documento: string | null;
+  pagina: number | null;
+}
+
+export interface Ficha {
+  resumo: string;
+  prazos: ({ evento: string; quando: string } & FonteFicha)[];
+  documentosExigidos: ({
+    nome: string;
+    categoria:
+      | 'habilitacao_juridica'
+      | 'regularidade_fiscal'
+      | 'qualificacao_tecnica'
+      | 'qualificacao_economica'
+      | 'outros';
+  } & FonteFicha)[];
+  requisitosTecnicos: ({ requisito: string } & FonteFicha)[];
+  beneficioMeEpp: { existe: boolean; detalhe: string } & FonteFicha;
+  garantia: { exigida: boolean; detalhe: string } & FonteFicha;
+  riscos: ({ risco: string; gravidade: 'baixa' | 'media' | 'alta' } & FonteFicha)[];
+  nota: number;
+  justificativaNota: string;
+}
+
+export interface SituacaoFicha {
+  iaAtiva: boolean;
+  emAndamento: boolean;
+  erro: string | null;
+  analise: {
+    ficha: Ficha;
+    nota: number;
+    textoParcial: boolean;
+    modelo: string;
+    tokensEntrada: number;
+    tokensSaida: number;
+    custoUsd: number;
+    criadoEm: string;
+  } | null;
+}
+
+export interface PerguntaRespondida {
+  id: number;
+  pergunta: string;
+  resposta: string;
+  encontrou: boolean;
+  citacoes: { documentoId: number; documento: string | null; pagina: number }[];
+  custoUsd: number;
+  criadoEm: string;
+}
+
+export function buscarFicha(id: string): Promise<SituacaoFicha> {
+  return obter(`/licitacoes/${encodeURIComponent(id)}/ficha`);
+}
+
+export function buscarPerguntas(id: string): Promise<PerguntaRespondida[]> {
+  return obter(`/licitacoes/${encodeURIComponent(id)}/perguntas`);
+}
+
+/** Pedidos à IA devolvem a mensagem de erro da API (IA desligada, limite do dia...). */
+async function enviar<T>(
+  caminho: string,
+  corpo?: unknown,
+): Promise<{ ok: true; dados: T } | { ok: false; mensagem: string }> {
+  const resposta = await fetch(`${API_URL}${caminho}`, {
+    method: 'POST',
+    headers: corpo ? { 'content-type': 'application/json' } : undefined,
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  const dados = (await resposta.json().catch(() => null)) as
+    (T & { message?: string | string[] }) | null;
+  if (resposta.ok) return { ok: true, dados: dados as T };
+  const mensagem = Array.isArray(dados?.message) ? dados.message.join(' ') : dados?.message;
+  return { ok: false, mensagem: mensagem ?? `A API respondeu ${resposta.status}` };
+}
+
+export function solicitarFicha(id: string) {
+  return enviar<SituacaoFicha>(`/licitacoes/${encodeURIComponent(id)}/ficha`);
+}
+
+export function perguntarAoEdital(id: string, pergunta: string) {
+  return enviar<PerguntaRespondida>(`/licitacoes/${encodeURIComponent(id)}/perguntas`, {
+    pergunta,
+  });
+}

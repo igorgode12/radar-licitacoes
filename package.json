@@ -1,0 +1,27 @@
+{
+  "name": "radar-licitacoes",
+  "private": true,
+  "description": "Radar de licitações públicas com agentes de IA (RAG, agentes, MCP).",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @radar/db migrate:dev",
+    "db:generate": "pnpm --filter @radar/db generate"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.14",
+    "typescript": "^7.0.2"
+  }
+}

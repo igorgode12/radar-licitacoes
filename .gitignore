@@ -1,0 +1,26 @@
+# dependências
+node_modules/
+
+# builds
+dist/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# ferramentas
+.turbo/
+coverage/
+
+# ambiente (nunca commitar segredos)
+.env
+.env.*
+!.env.example
+
+# sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log

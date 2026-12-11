@@ -20,6 +20,7 @@ import {
   schema,
   type Database,
 } from '@radar/db';
+import type { ProgressoAnalise } from '@radar/shared';
 import { EditaisService } from '../editais/editais.service.js';
 import { ARQUIVOS_DIR, DB, LIMITE_DIARIO_USD, MODELO } from '../infra.js';
 
@@ -51,7 +52,10 @@ export class AnalisesService {
     @Inject(LIMITE_DIARIO_USD) private readonly limiteDiarioUsd: number,
   ) {}
 
-  async gerarFicha(licitacaoId: number) {
+  async gerarFicha(
+    licitacaoId: number,
+    aoProgredir: (progresso: ProgressoAnalise) => unknown = () => undefined,
+  ) {
     const gasto = await gastoComIaDesde(this.db, inicioDoDiaBrasilia());
     if (gasto >= this.limiteDiarioUsd) throw new LimiteDiarioAtingido(gasto, this.limiteDiarioUsd);
 
@@ -60,13 +64,19 @@ export class AnalisesService {
       .select({ trechos: count() })
       .from(trecho)
       .where(eq(trecho.licitacaoId, licitacaoId));
-    if (trechos === 0) await this.editais.lerEdital(licitacaoId);
+    if (trechos === 0) {
+      await aoProgredir({ etapa: 'lendo_edital' });
+      await this.editais.lerEdital(licitacaoId);
+    }
+
+    await aoProgredir({ etapa: 'preparando' });
 
     const paginas = await this.paginasDoEdital(licitacaoId);
     if (paginas.length === 0) {
       throw new Error('Nenhum documento com texto legível: não há o que analisar.');
     }
     const { texto, parcial } = montarTextoEdital(paginas);
+    await aoProgredir({ etapa: 'analisando', paginas: paginas.length });
     const { ficha, uso } = await this.modelo.gerarFicha(texto);
 
     const linha = {

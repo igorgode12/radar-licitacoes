@@ -14,3 +14,9 @@ export const FILA_ANALISES = 'analises';
 export type AnaliseJob = { licitacaoId: number };
 
 export const idJobAnalise = (licitacaoId: number) => `analise-${licitacaoId}`;
+
+/** Onde a geração da ficha está, para a tela mostrar enquanto o usuário espera. */
+export type ProgressoAnalise = {
+  etapa: 'lendo_edital' | 'preparando' | 'analisando';
+  paginas?: number;
+};

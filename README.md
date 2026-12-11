@@ -94,7 +94,7 @@ Modelo: **Claude Haiku 5.5** (`claude-haiku-5-5`), o mais barato, pela API ofici
 - **Chat com o edital (RAG):** a busca híbrida acha 6 trechos, o modelo responde só com eles e diz quais usou;
   citações inventadas são descartadas. Quando o edital não tem a resposta, ele diz que não encontrou.
 - **Custo sob controle:** cada chamada grava tokens e custo em dólar; `IA_LIMITE_DIARIO_USD` (padrão US$ 1) bloqueia
-  novas chamadas quando o gasto do dia passa do teto. Custo estimado: ~US$ 0,007 por ficha e ~US$ 0,0006 por pergunta.
+  novas chamadas quando o gasto do dia passa do teto. Custo medido em 5 editais reais: US$ 0,005 a 0,015 por ficha e ~US$ 0,0004 por pergunta. O texto do edital é limitado a ~210 mil caracteres para ficar abaixo de 100 mil tokens, a partir dos quais o Haiku cobra 5x mais.
 - **Sem chave, nada é cobrado:** sem `ANTHROPIC_API_KEY` a seção mostra "IA desligada". Os testes usam um modelo falso.
 
 Para ligar: crie uma conta no [Claude Console](https://platform.claude.com), defina um limite de gasto, gere uma chave e

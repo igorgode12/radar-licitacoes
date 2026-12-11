@@ -25,29 +25,35 @@ const STATUS_POR_MOTIVO = {
   sem_edital: HttpStatus.CONFLICT,
 } as const;
 
-@Controller('licitacoes/:id')
+@Controller()
 export class AnalisesController {
   constructor(private readonly analises: AnalisesService) {}
 
+  /** Fichas prontas mais recentes (vitrine da página inicial). */
+  @Get('analises')
+  recentes() {
+    return this.analises.recentes();
+  }
+
   /** Ficha do edital gerada pela IA (ou a situação da geração). */
-  @Get('ficha')
+  @Get('licitacoes/:id/ficha')
   async ficha(@Param('id', ParseIntPipe) id: number) {
     return encontrada(await this.analises.ficha(id));
   }
 
-  @Post('ficha')
+  @Post('licitacoes/:id/ficha')
   @HttpCode(202)
   async gerar(@Param('id', ParseIntPipe) id: number) {
     return encontrada(await traduzirErros(() => this.analises.solicitarFicha(id)));
   }
 
-  @Get('perguntas')
+  @Get('licitacoes/:id/perguntas')
   perguntas(@Param('id', ParseIntPipe) id: number) {
     return this.analises.perguntas(id);
   }
 
   /** Chat do edital: { "pergunta": "Qual a garantia exigida?" } */
-  @Post('perguntas')
+  @Post('licitacoes/:id/perguntas')
   async perguntar(@Param('id', ParseIntPipe) id: number, @Body() corpo: unknown) {
     const dados = perguntaSchema.safeParse(corpo);
     if (!dados.success) {

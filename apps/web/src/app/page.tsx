@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { buscarEstatisticas } from '@/lib/api';
+import { buscarEstatisticas, buscarFichasRecentes } from '@/lib/api';
 import { formatarDataHora, formatarMoedaCompacta, formatarNumero } from '@/lib/formatar';
 
 const etapas = [
   { titulo: 'Encontra', texto: 'Busca as licitações abertas no PNCP a cada 12 horas.' },
-  { titulo: 'Lê', texto: 'Agentes de IA vão ler o edital inteiro por você.' },
-  { titulo: 'Avalia', texto: 'Nota de viabilidade, prazos, documentos e riscos.' },
+  { titulo: 'Lê', texto: 'A IA lê o edital inteiro, página por página, por você.' },
+  { titulo: 'Avalia', texto: 'Nota, prazos, documentos e riscos, cada um com a página do edital.' },
 ];
 
 export default function Home() {
@@ -14,7 +14,7 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-10 px-6 py-16">
       <div className="flex flex-col gap-4">
         <span className="w-fit rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
-          Em construção · fase 1 de 6
+          Projeto de portfólio · IA lendo editais de verdade
         </span>
         <h1 className="text-4xl font-semibold tracking-tight">Radar de Licitações</h1>
         <p className="max-w-xl text-lg text-zinc-600 dark:text-zinc-400">
@@ -33,6 +33,14 @@ export default function Home() {
         fallback={<div className="h-24 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />}
       >
         <Numeros />
+      </Suspense>
+
+      <Suspense
+        fallback={
+          <div className="h-48 animate-pulse rounded-xl bg-violet-50 dark:bg-violet-950/30" />
+        }
+      >
+        <Vitrine />
       </Suspense>
 
       <ol className="grid gap-4 sm:grid-cols-3">
@@ -80,6 +88,53 @@ async function Numeros() {
           Última coleta no PNCP: {formatarDataHora(estatisticas.ultimaColeta.finalizadaEm)}
         </p>
       )}
+    </section>
+  );
+}
+
+function corDaNota(nota: number) {
+  if (nota >= 7) return 'bg-emerald-600';
+  if (nota >= 4) return 'bg-amber-500';
+  return 'bg-red-600';
+}
+
+/** Editais que a IA já analisou: o atalho para ver a ficha pronta. */
+async function Vitrine() {
+  const fichas = await buscarFichasRecentes().catch(() => []);
+  if (fichas.length === 0) return null;
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-lg font-medium">Editais já analisados pela IA</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Clique para ver a ficha completa e perguntar qualquer coisa ao edital.
+        </p>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {fichas.map((f) => (
+          <li key={f.licitacaoId}>
+            <Link
+              href={`/licitacoes/${f.licitacaoId}`}
+              className="flex h-full gap-3 rounded-xl border border-violet-200 bg-violet-50/40 p-4 transition hover:border-violet-400 hover:bg-violet-50 dark:border-violet-900/60 dark:bg-violet-950/20 dark:hover:border-violet-700"
+            >
+              <span
+                className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg text-white ${corDaNota(f.nota)}`}
+              >
+                <span className="text-lg leading-none font-semibold">{f.nota}</span>
+                <span className="text-[9px] opacity-90">de 10</span>
+              </span>
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="line-clamp-2 text-sm font-medium">{f.resumo}</span>
+                <span className="text-xs text-zinc-500">
+                  {[f.municipio, f.uf].filter(Boolean).join('/') || f.orgaoNome}
+                  {f.valorEstimado ? ` · ${formatarMoedaCompacta(f.valorEstimado)}` : ''}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

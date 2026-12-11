@@ -10,7 +10,13 @@ import { z } from 'zod';
 export const MODELO_LLM = 'claude-haiku-5-5';
 
 /** Preço por milhão de tokens (US$), para registrar o custo de cada chamada. */
+/**
+ * Preço por milhão de tokens (US$). Acima de 100 mil tokens de entrada numa chamada,
+ * o Haiku 5.5 cobra a chamada inteira 5x mais caro; por isso o texto do edital é limitado.
+ */
 const PRECO_POR_MILHAO = { entrada: 0.1, saida: 0.5 };
+const PRECO_ACIMA_DE_100K = { entrada: 0.5, saida: 2.5 };
+export const LIMITE_TOKENS_PRECO_BAIXO = 100_000;
 
 export interface Uso {
   tokensEntrada: number;
@@ -19,8 +25,8 @@ export interface Uso {
 }
 
 export function calcularCusto(tokensEntrada: number, tokensSaida: number): Uso {
-  const custo =
-    (tokensEntrada * PRECO_POR_MILHAO.entrada + tokensSaida * PRECO_POR_MILHAO.saida) / 1_000_000;
+  const preco = tokensEntrada > LIMITE_TOKENS_PRECO_BAIXO ? PRECO_ACIMA_DE_100K : PRECO_POR_MILHAO;
+  const custo = (tokensEntrada * preco.entrada + tokensSaida * preco.saida) / 1_000_000;
   return { tokensEntrada, tokensSaida, custoUsd: Number(custo.toFixed(6)) };
 }
 
@@ -116,12 +122,14 @@ export interface PaginaDocumento {
 
 /**
  * Monta o texto do edital com marcadores de documento e página, para o modelo citar.
- * Corta em `limiteCaracteres` (o Haiku 5.5 tem preço menor até 100 mil tokens de entrada)
+ * Corta em `limiteCaracteres` (o Haiku 5.5 tem preço 5x menor até 100 mil tokens de entrada)
  * e avisa se cortou: a ficha registra que a leitura foi parcial.
  */
 export function montarTextoEdital(
   paginas: PaginaDocumento[],
-  limiteCaracteres = 300_000,
+  // Medido em editais reais: ~2,3 caracteres por token com os marcadores de página.
+  // 210 mil caracteres ficam abaixo de 100 mil tokens, a faixa de preço baixo.
+  limiteCaracteres = 210_000,
 ): { texto: string; parcial: boolean } {
   let texto = '';
   for (const p of paginas) {

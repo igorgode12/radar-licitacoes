@@ -9,6 +9,7 @@ import {
 } from '@/lib/api';
 import { AtualizarEnquanto } from './atualizar';
 import { BotaoGerarFicha, PerguntarAoEdital } from './formularios-ia';
+import { ProgressoDaFicha } from './progresso-ficha';
 
 const CATEGORIAS: Record<DadosFicha['documentosExigidos'][number]['categoria'], string> = {
   habilitacao_juridica: 'Quem é a empresa',
@@ -60,7 +61,7 @@ export async function AnaliseIa({ id }: { id: string }) {
             {!situacao.iaAtiva
               ? 'IA desligada neste ambiente (falta a chave da API).'
               : situacao.emAndamento
-                ? 'A IA está lendo o edital inteiro e preenchendo a ficha. Leva cerca de 1 minuto.'
+                ? 'A IA está lendo o edital inteiro. Leva cerca de 1 minuto; a página se atualiza sozinha.'
                 : analise
                   ? 'Ficha preenchida pela IA. Cada informação aponta a página do edital.'
                   : 'A IA lê o edital inteiro e resume o que importa para decidir se vale participar.'}
@@ -77,7 +78,13 @@ export async function AnaliseIa({ id }: { id: string }) {
         </p>
       )}
 
-      {analise && <FichaEdital ficha={analise.ficha} documentos={documentos} />}
+      {situacao.emAndamento && situacao.progresso && (
+        <ProgressoDaFicha progresso={situacao.progresso} />
+      )}
+
+      {analise && !situacao.emAndamento && (
+        <FichaEdital ficha={analise.ficha} documentos={documentos} />
+      )}
 
       {analise && (
         <p className="text-xs text-zinc-500">

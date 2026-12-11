@@ -179,9 +179,16 @@ export interface Ficha {
   justificativaNota: string;
 }
 
+export interface ProgressoFicha {
+  etapa: 'na_fila' | 'lendo_edital' | 'preparando' | 'analisando';
+  paginas?: number;
+  desde: string;
+}
+
 export interface SituacaoFicha {
   iaAtiva: boolean;
   emAndamento: boolean;
+  progresso: ProgressoFicha | null;
   erro: string | null;
   analise: {
     ficha: Ficha;
@@ -238,4 +245,21 @@ export function perguntarAoEdital(id: string, pergunta: string) {
   return enviar<PerguntaRespondida>(`/licitacoes/${encodeURIComponent(id)}/perguntas`, {
     pergunta,
   });
+}
+
+export interface FichaRecente {
+  licitacaoId: number;
+  nota: number;
+  resumo: string;
+  criadoEm: string;
+  objeto: string;
+  orgaoNome: string;
+  municipio: string | null;
+  uf: string | null;
+  valorEstimado: number | null;
+}
+
+/** Sem cache: a vitrine mostra a ficha nova assim que ela fica pronta. */
+export function buscarFichasRecentes(): Promise<FichaRecente[]> {
+  return obter('/analises');
 }

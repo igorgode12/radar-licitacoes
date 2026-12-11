@@ -11,6 +11,8 @@ export class AnalisesProcessor extends WorkerHost {
   }
 
   process(job: Job<AnaliseJob>) {
-    return this.analises.gerarFicha(job.data.licitacaoId);
+    return this.analises.gerarFicha(job.data.licitacaoId, (progresso) =>
+      job.updateProgress(progresso),
+    );
   }
 }

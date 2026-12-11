@@ -10,6 +10,11 @@ import {
 import { criarModeloClaude } from './claude.js';
 
 describe('calcularCusto', () => {
+  it('cobra o preço mais alto quando a entrada passa de 100 mil tokens', () => {
+    // 114 mil lidos + 4 mil escritos = 0,057 + 0,01
+    expect(calcularCusto(114_000, 4_000).custoUsd).toBe(0.067);
+  });
+
   it('usa o preço do Haiku 5.5 por milhão de tokens', () => {
     // 40 mil tokens lidos + 5 mil escritos = 0,004 + 0,0025
     expect(calcularCusto(40_000, 5_000)).toEqual({

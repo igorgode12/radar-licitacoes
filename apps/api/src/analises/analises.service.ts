@@ -1,7 +1,13 @@
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { MODELO_LLM, type ModeloLinguagem } from '@radar/ai';
-import { desc, eq, gastoComIaDesde, inicioDoDiaBrasilia, schema } from '@radar/db';
-import { FILA_ANALISES, idJobAnalise, type AnaliseJob, type Env } from '@radar/shared';
+import { desc, eq, gastoComIaDesde, inicioDoDiaBrasilia, schema, sql } from '@radar/db';
+import {
+  FILA_ANALISES,
+  idJobAnalise,
+  type AnaliseJob,
+  type Env,
+  type ProgressoAnalise,
+} from '@radar/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { EditaisService } from '../editais/editais.service.js';
@@ -73,22 +79,41 @@ export class AnalisesService implements OnApplicationShutdown {
 
   async ficha(licitacaoId: number) {
     if (!(await this.existe(licitacaoId))) return null;
-    const [[analise], estado] = await Promise.all([
+    const [[analise], job] = await Promise.all([
       this.infra.db.select().from(analiseEdital).where(eq(analiseEdital.licitacaoId, licitacaoId)),
-      this.fila.getJobState(idJobAnalise(licitacaoId)),
+      this.fila.getJob(idJobAnalise(licitacaoId)),
     ]);
+    const estado = job ? await job.getState() : 'unknown';
+    const emAndamento = ['waiting', 'active', 'delayed', 'prioritized'].includes(estado);
     return {
       iaAtiva: this.iaAtiva,
-      emAndamento: ['waiting', 'active', 'delayed', 'prioritized'].includes(estado),
+      emAndamento,
+      // Etapa atual e desde quando, para a tela mostrar o progresso com cronômetro.
+      progresso: emAndamento && job ? progressoDoJob(job.progress, job.timestamp) : null,
       // Uma tentativa que falhou fica registrada para a tela explicar o motivo.
-      erro: estado === 'failed' ? await this.motivoDaFalha(licitacaoId) : null,
+      erro: estado === 'failed' ? (job?.failedReason ?? 'A geração da ficha falhou.') : null,
       analise: analise ?? null,
     };
   }
 
-  private async motivoDaFalha(licitacaoId: number) {
-    const job = await this.fila.getJob(idJobAnalise(licitacaoId));
-    return job?.failedReason ?? 'A geração da ficha falhou.';
+  /** Fichas prontas mais recentes, para a vitrine da página inicial. */
+  async recentes(limite = 6) {
+    return this.infra.db
+      .select({
+        licitacaoId: analiseEdital.licitacaoId,
+        nota: analiseEdital.nota,
+        resumo: sql<string>`${analiseEdital.ficha}->>'resumo'`,
+        criadoEm: analiseEdital.criadoEm,
+        objeto: licitacao.objeto,
+        orgaoNome: licitacao.orgaoNome,
+        municipio: licitacao.municipio,
+        uf: licitacao.uf,
+        valorEstimado: licitacao.valorEstimado,
+      })
+      .from(analiseEdital)
+      .innerJoin(licitacao, eq(licitacao.id, analiseEdital.licitacaoId))
+      .orderBy(desc(analiseEdital.criadoEm))
+      .limit(limite);
   }
 
   async solicitarFicha(licitacaoId: number) {
@@ -169,4 +194,12 @@ export class AnalisesService implements OnApplicationShutdown {
     await this.fila.close();
     this.conexaoFila.disconnect();
   }
+}
+
+function progressoDoJob(progresso: unknown, criadoEm: number) {
+  const dados =
+    progresso && typeof progresso === 'object' && 'etapa' in progresso
+      ? (progresso as ProgressoAnalise)
+      : { etapa: 'na_fila' as const };
+  return { ...dados, desde: new Date(criadoEm).toISOString() };
 }

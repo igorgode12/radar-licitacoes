@@ -22,6 +22,20 @@
       "when": 1797020485973,
       "tag": "0002_busca_sem_acento",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797021405721,
+      "tag": "0003_trechos_dos_editais",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797022998786,
+      "tag": "0004_busca_no_edital_sem_acento",
+      "breakpoints": true
     }
   ]
 }

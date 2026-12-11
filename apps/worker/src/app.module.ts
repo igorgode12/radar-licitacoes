@@ -1,10 +1,12 @@
 import { BullModule, InjectQueue } from '@nestjs/bullmq';
 import { Logger, Module, type OnApplicationBootstrap } from '@nestjs/common';
-import { loadEnv } from '@radar/shared';
+import { FILA_EDITAIS, loadEnv } from '@radar/shared';
 import type { Queue } from 'bullmq';
 import { ColetaProcessor } from './coleta/coleta.processor.js';
 import { ColetaService } from './coleta/coleta.service.js';
 import { DetalhesProcessor } from './coleta/detalhes.processor.js';
+import { EditaisProcessor } from './editais/editais.processor.js';
+import { EditaisService } from './editais/editais.service.js';
 import { InfraModule } from './infra.js';
 import { QUEUES, type ColetaJob, type HeartbeatJob } from './queues.js';
 import { SistemaProcessor } from './sistema.processor.js';
@@ -28,9 +30,18 @@ const env = loadEnv();
       { name: QUEUES.coleta },
       // Detalhes concluídos saem da fila na hora, para a mesma licitação poder voltar quando mudar.
       { name: QUEUES.detalhes, defaultJobOptions: { removeOnComplete: true, attempts: 3 } },
+      // Leitura de editais, pedida pela API. Concluída sai da fila: pode ser pedida de novo.
+      { name: FILA_EDITAIS, defaultJobOptions: { removeOnComplete: true, attempts: 2 } },
     ),
   ],
-  providers: [SistemaProcessor, ColetaService, ColetaProcessor, DetalhesProcessor],
+  providers: [
+    SistemaProcessor,
+    ColetaService,
+    ColetaProcessor,
+    DetalhesProcessor,
+    EditaisService,
+    EditaisProcessor,
+  ],
 })
 export class AppModule implements OnApplicationBootstrap {
   private readonly logger = new Logger(AppModule.name);

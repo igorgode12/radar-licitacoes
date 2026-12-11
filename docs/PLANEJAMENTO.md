@@ -219,7 +219,8 @@ radar-licitacoes/
 
 ## 10. Custos e decisões pendentes
 
-- **Provedor de LLM e embeddings:** decidir antes da fase 3. Opções: API paga com modelo pequeno para triagem e médio para análise; ou embeddings locais gratuitos. **Nada pago sem aprovação do Igor.**
+- **Embeddings (decidido na fase 2):** modelo local e gratuito `multilingual-e5-small` (384 dimensões) via transformers.js. Custo zero e nenhum dado sai do servidor; trocar por uma API depois exige só reindexar.
+- **Provedor de LLM:** decidir antes da fase 3. Opções: API paga com modelo pequeno para triagem e médio para análise. **Nada pago sem aprovação do Igor.**
 - **Limites:** análises por dia por empresa; modo demo usa análises já prontas (custo zero por visita).
 - **Hospedagem:** começar com planos gratuitos; avaliar quando houver usuários reais.
 - **OCR** para editais escaneados: fora do MVP.

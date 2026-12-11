@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 
 /**
@@ -15,6 +15,10 @@ export const envSchema = z.object({
   /** Liga/desliga a coleta agendada no worker (útil em desenvolvimento). */
   COLETA_ATIVA: z.stringbool().default(true),
   COLETA_INTERVALO_HORAS: z.coerce.number().positive().default(12),
+  /** Onde os PDFs baixados ficam guardados. Caminho relativo = a partir da raiz do projeto. */
+  ARQUIVOS_DIR: z.string().min(1).default('data/arquivos'),
+  /** Onde o modelo de embeddings (gratuito, ~120 MB) fica guardado depois de baixado. */
+  MODELOS_DIR: z.string().min(1).default('data/modelos'),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -40,7 +44,7 @@ export function loadDotEnvFile(startDir: string = process.cwd()): string | undef
 }
 
 export function loadEnv(source?: Record<string, string | undefined>): Env {
-  if (!source) loadDotEnvFile();
+  const arquivoEnv = source ? undefined : loadDotEnvFile();
   const result = envSchema.safeParse(source ?? process.env);
   if (!result.success) {
     const problems = result.error.issues
@@ -48,5 +52,9 @@ export function loadEnv(source?: Record<string, string | undefined>): Env {
       .join('\n');
     throw new Error(`Variáveis de ambiente inválidas:\n${problems}`);
   }
-  return result.data;
+  const raiz = arquivoEnv ? dirname(arquivoEnv) : process.cwd();
+  const env = result.data;
+  if (!isAbsolute(env.ARQUIVOS_DIR)) env.ARQUIVOS_DIR = resolve(raiz, env.ARQUIVOS_DIR);
+  if (!isAbsolute(env.MODELOS_DIR)) env.MODELOS_DIR = resolve(raiz, env.MODELOS_DIR);
+  return env;
 }

@@ -5,6 +5,7 @@
 import { relations, sql } from 'drizzle-orm';
 import {
   bigint,
+  customType,
   bigserial,
   boolean,
   index,
@@ -15,7 +16,11 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  vector,
 } from 'drizzle-orm/pg-core';
+
+/** Tipo tsvector do PostgreSQL (busca por palavras). */
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
 const agora = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 
@@ -103,10 +108,49 @@ export const documento = pgTable(
     url: text().notNull(),
     publicadoEm: timestamp({ withTimezone: true }),
     ativo: boolean().notNull().default(true),
-    /** pendente → processado | falhou | nao_suportado (fase 2). */
+    /**
+     * pendente → na_fila → processado | sem_texto (escaneado) | nao_suportado | falhou.
+     * "ignorado" = documento que não é edital (ata, contrato, recurso...).
+     */
     status: text().notNull().default('pendente'),
+    bytes: integer(),
+    paginas: integer(),
+    /** SHA-256 do arquivo: o mesmo PDF publicado duas vezes não é processado de novo. */
+    hash: text(),
+    erro: text(),
+    processadoEm: timestamp({ withTimezone: true }),
   },
   (t) => [uniqueIndex('documento_uk').on(t.licitacaoId, t.sequencial)],
+);
+
+/** Trechos do texto dos editais: a base da busca e do RAG. */
+export const trecho = pgTable(
+  'trecho',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    documentoId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => documento.id, { onDelete: 'cascade' }),
+    licitacaoId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => licitacao.id, { onDelete: 'cascade' }),
+    pagina: integer().notNull(),
+    ordem: integer().notNull(),
+    texto: text().notNull(),
+    /**
+     * Índice de palavras em português, com radicais ("atestados" acha "atestado")
+     * e sem acentos ("tecnico" acha "técnico"). f_unaccent é criada na migração 0004.
+     */
+    tsv: tsvector().generatedAlwaysAs(sql`to_tsvector('portuguese', f_unaccent(texto))`),
+    /** Embedding do modelo multilingual-e5-small (384 dimensões). */
+    embedding: vector({ dimensions: 384 }),
+  },
+  (t) => [
+    uniqueIndex('trecho_uk').on(t.documentoId, t.ordem),
+    index('trecho_licitacao_idx').on(t.licitacaoId),
+    index('trecho_tsv_idx').using('gin', t.tsv),
+    index('trecho_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
+  ],
 );
 
 /** Registro de cada execução de coleta (alimenta o painel público e ajuda a depurar). */
@@ -132,8 +176,13 @@ export const itemLicitacaoRelations = relations(itemLicitacao, ({ one }) => ({
   licitacao: one(licitacao, { fields: [itemLicitacao.licitacaoId], references: [licitacao.id] }),
 }));
 
-export const documentoRelations = relations(documento, ({ one }) => ({
+export const documentoRelations = relations(documento, ({ one, many }) => ({
   licitacao: one(licitacao, { fields: [documento.licitacaoId], references: [licitacao.id] }),
+  trechos: many(trecho),
+}));
+
+export const trechoRelations = relations(trecho, ({ one }) => ({
+  documento: one(documento, { fields: [trecho.documentoId], references: [documento.id] }),
 }));
 
 export type Licitacao = typeof licitacao.$inferSelect;
@@ -142,4 +191,6 @@ export type ItemLicitacao = typeof itemLicitacao.$inferSelect;
 export type NovoItemLicitacao = typeof itemLicitacao.$inferInsert;
 export type Documento = typeof documento.$inferSelect;
 export type NovoDocumento = typeof documento.$inferInsert;
+export type Trecho = typeof trecho.$inferSelect;
+export type NovoTrecho = typeof trecho.$inferInsert;
 export type ExecucaoColeta = typeof execucaoColeta.$inferSelect;

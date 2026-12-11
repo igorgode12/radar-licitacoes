@@ -4,6 +4,7 @@ export type * from './schema.js';
 /** Operadores do Drizzle reexportados, para os apps usarem a mesma instância. */
 export {
   and,
+  cosineDistance,
   asc,
   count,
   desc,

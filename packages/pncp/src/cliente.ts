@@ -28,6 +28,33 @@ export class ErroPncp extends Error {
   }
 }
 
+export class ArquivoGrandeDemais extends Error {
+  constructor(
+    readonly bytes: number,
+    readonly limite: number,
+    readonly url: string,
+  ) {
+    super(
+      `Arquivo de ${Math.round(bytes / 1048576)} MB passa do limite de ${Math.round(limite / 1048576)} MB`,
+    );
+    this.name = 'ArquivoGrandeDemais';
+  }
+}
+
+export interface ArquivoBaixado {
+  bytes: Uint8Array;
+  tipoConteudo?: string;
+  nomeArquivo?: string;
+}
+
+/** Extrai o nome do arquivo do cabeçalho Content-Disposition, se houver. */
+function nomeDoArquivo(disposicao: string | null): string | undefined {
+  if (!disposicao) return undefined;
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposicao);
+  if (utf8) return decodeURIComponent(utf8[1]!);
+  return /filename="?([^";]+)"?/i.exec(disposicao)?.[1];
+}
+
 const dormirReal = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Formata uma data como AAAAMMDD (formato exigido pela API). */
@@ -114,6 +141,30 @@ export class ClientePncp {
     return (await this.obterJson<ArquivoPncp[]>(`${this.urlCompra(chave)}/arquivos`)) ?? [];
   }
 
+  /**
+   * Baixa um arquivo publicado (edital, anexo). Só aceita endereços HTTPS do PNCP,
+   * para que uma URL inesperada nos dados não faça o worker baixar de outro lugar.
+   */
+  async baixarArquivo(url: string, opcoes: { limiteBytes?: number } = {}): Promise<ArquivoBaixado> {
+    const limite = opcoes.limiteBytes ?? 50 * 1024 * 1024;
+    const endereco = new URL(url);
+    if (endereco.protocol !== 'https:' || !/(^|\.)pncp\.gov\.br$/.test(endereco.hostname)) {
+      throw new ErroPncp(`Endereço de arquivo fora do PNCP: ${endereco.hostname}`, undefined, url);
+    }
+    // O PNCP chega a levar mais de 1 minuto por arquivo de poucos MB: 5 minutos de prazo.
+    return this.requisitar(url, '*/*', 5 * 60_000, async (resposta) => {
+      const declarado = Number(resposta.headers.get('content-length') ?? 0);
+      if (declarado > limite) throw new ArquivoGrandeDemais(declarado, limite, url);
+      const bytes = new Uint8Array(await resposta.arrayBuffer());
+      if (bytes.byteLength > limite) throw new ArquivoGrandeDemais(bytes.byteLength, limite, url);
+      return {
+        bytes,
+        tipoConteudo: resposta.headers.get('content-type') ?? undefined,
+        nomeArquivo: nomeDoArquivo(resposta.headers.get('content-disposition')),
+      };
+    }).then((arquivo) => arquivo ?? { bytes: new Uint8Array() });
+  }
+
   private urlCompra({ cnpj, ano, sequencial }: ChaveCompra): string {
     return `${this.urlPncp}/v1/orgaos/${cnpj}/compras/${ano}/${sequencial}`;
   }
@@ -122,17 +173,31 @@ export class ClientePncp {
     return (await this.obterJson<PaginaPncp<T>>(url)) ?? paginaVazia<T>(pagina);
   }
 
+  private obterJson<T>(url: string): Promise<T | undefined> {
+    return this.requisitar(
+      url,
+      'application/json',
+      this.timeoutMs,
+      async (r) => (await r.json()) as T,
+    );
+  }
+
   /** GET com limite de ritmo e novas tentativas. Retorna `undefined` em 204. */
-  private async obterJson<T>(url: string): Promise<T | undefined> {
+  private async requisitar<T>(
+    url: string,
+    accept: string,
+    timeoutMs: number,
+    ler: (resposta: Response) => Promise<T>,
+  ): Promise<T | undefined> {
     for (let tentativa = 0; ; tentativa++) {
       await this.respeitarRitmo();
       try {
         const resposta = await this.fetch(url, {
-          headers: { accept: 'application/json' },
-          signal: AbortSignal.timeout(this.timeoutMs),
+          headers: { accept },
+          signal: AbortSignal.timeout(timeoutMs),
         });
         if (resposta.status === 204) return undefined;
-        if (resposta.ok) return (await resposta.json()) as T;
+        if (resposta.ok) return await ler(resposta);
 
         const temporario = resposta.status === 429 || resposta.status >= 500;
         if (!temporario || tentativa >= this.tentativas) {
@@ -144,7 +209,7 @@ export class ClientePncp {
           );
         }
       } catch (erro) {
-        if (erro instanceof ErroPncp) throw erro;
+        if (erro instanceof ErroPncp || erro instanceof ArquivoGrandeDemais) throw erro;
         if (tentativa >= this.tentativas) {
           throw new ErroPncp(`Falha de rede ao chamar o PNCP: ${String(erro)}`, undefined, url);
         }

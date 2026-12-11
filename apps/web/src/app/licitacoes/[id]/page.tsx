@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { buscarLicitacao } from '@/lib/api';
 import { formatarDataHora, formatarMoeda, formatarNumero, prazoRestante } from '@/lib/formatar';
+import { Edital } from './edital';
 
 export default function LicitacaoPage(props: PageProps<'/licitacoes/[id]'>) {
   return (
@@ -15,8 +16,20 @@ export default function LicitacaoPage(props: PageProps<'/licitacoes/[id]'>) {
       >
         <Detalhe params={props.params} />
       </Suspense>
+      <Suspense
+        fallback={<div className="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />}
+      >
+        <SecaoEdital params={props.params} searchParams={props.searchParams} />
+      </Suspense>
     </main>
   );
+}
+
+async function SecaoEdital({ params, searchParams }: PageProps<'/licitacoes/[id]'>) {
+  const [{ id }, busca] = await Promise.all([params, searchParams]);
+  const pergunta = typeof busca.q === 'string' ? busca.q.trim().slice(0, 300) : '';
+  if (!/^\d+$/.test(id)) return null;
+  return <Edital id={id} pergunta={pergunta} />;
 }
 
 async function Detalhe({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>) {
@@ -24,7 +37,7 @@ async function Detalhe({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>
   const l = await buscarLicitacao(id);
   if (!l) notFound();
 
-  const temBeneficio = l.itens.some((i) => i.beneficio && !/sem benef/i.test(i.beneficio));
+  const temBeneficio = l.itens.some((i) => beneficioReal(i.beneficio));
 
   return (
     <article className="flex flex-col gap-8">
@@ -100,7 +113,7 @@ async function Detalhe({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>
                     <td className="px-3 py-2 align-top text-zinc-500">{item.numeroItem}</td>
                     <td className="px-3 py-2">
                       <span className="line-clamp-3">{item.descricao}</span>
-                      {item.beneficio && !/sem benef/i.test(item.beneficio) && (
+                      {beneficioReal(item.beneficio) && (
                         <span className="text-xs text-emerald-700 dark:text-emerald-400">
                           {item.beneficio}
                         </span>
@@ -121,28 +134,6 @@ async function Detalhe({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>
         )}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium">Documentos ({l.documentos.length})</h2>
-        {l.documentos.length === 0 ? (
-          <Pendente detalhado={Boolean(l.detalhadoEm)} oQue="os documentos" />
-        ) : (
-          <ul className="flex flex-col gap-1 text-sm">
-            {l.documentos.map((d) => (
-              <li key={d.sequencial}>
-                <a
-                  href={d.url}
-                  className="text-blue-700 hover:underline dark:text-blue-400"
-                  rel="noreferrer"
-                >
-                  {d.titulo}
-                </a>
-                {d.tipoNome && <span className="text-zinc-500"> · {d.tipoNome}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       <p className="text-sm">
         <a
           href={l.linkPncp}
@@ -155,6 +146,11 @@ async function Detalhe({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>
       </p>
     </article>
   );
+}
+
+/** O PNCP usa "Sem benefício" e "Não se aplica" para dizer que não há benefício a ME/EPP. */
+function beneficioReal(beneficio: string | null): beneficio is string {
+  return Boolean(beneficio) && !/sem benef|n[aã]o se aplica/i.test(beneficio!);
 }
 
 function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {

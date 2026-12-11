@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ClientePncp, ErroPncp, formatarDataPncp } from './cliente.js';
+import { ArquivoGrandeDemais, ClientePncp, ErroPncp, formatarDataPncp } from './cliente.js';
 import { dataBrasilia } from './datas.js';
 import type { ContratacaoPncp, PaginaPncp } from './tipos.js';
 
@@ -128,5 +128,41 @@ describe('datas', () => {
     expect(dataBrasilia('2026-11-30T08:00:00Z')?.toISOString()).toBe('2026-11-30T08:00:00.000Z');
     expect(dataBrasilia(null)).toBeNull();
     expect(dataBrasilia('não é data')).toBeNull();
+  });
+
+  describe('baixarArquivo', () => {
+    const url = 'https://pncp.gov.br/pncp-api/v1/orgaos/1/compras/2026/1/arquivos/1';
+
+    it('devolve os bytes e o nome do arquivo', async () => {
+      const fetch = vi.fn().mockResolvedValue(
+        new Response(new Uint8Array([37, 80, 68, 70]), {
+          headers: { 'content-disposition': 'attachment; filename="edital 01.pdf"' },
+        }),
+      );
+      const arquivo = await cliente(fetch).cliente.baixarArquivo(url);
+      expect([...arquivo.bytes]).toEqual([37, 80, 68, 70]);
+      expect(arquivo.nomeArquivo).toBe('edital 01.pdf');
+    });
+
+    it('recusa endereços fora do PNCP sem fazer a chamada', async () => {
+      const fetch = vi.fn();
+      const { cliente: c } = cliente(fetch);
+      await expect(c.baixarArquivo('https://exemplo.com/edital.pdf')).rejects.toThrow(ErroPncp);
+      await expect(c.baixarArquivo('http://pncp.gov.br/arquivo')).rejects.toThrow(ErroPncp);
+      await expect(c.baixarArquivo('https://pncp.gov.br.exemplo.com/x')).rejects.toThrow(ErroPncp);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('recusa arquivos acima do limite sem repetir a tentativa', async () => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValue(
+          new Response(new Uint8Array(2048), { headers: { 'content-length': '2048' } }),
+        );
+      await expect(
+        cliente(fetch).cliente.baixarArquivo(url, { limiteBytes: 1024 }),
+      ).rejects.toThrow(ArquivoGrandeDemais);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
   });
 });

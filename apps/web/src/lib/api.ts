@@ -51,6 +51,42 @@ export interface LicitacaoDetalhe extends LicitacaoResumo {
   documentos: { sequencial: number; titulo: string; tipoNome: string | null; url: string }[];
 }
 
+export type StatusDocumento =
+  | 'pendente'
+  | 'lendo'
+  | 'processado'
+  | 'sem_texto'
+  | 'nao_suportado'
+  | 'duplicado'
+  | 'ignorado'
+  | 'falhou';
+
+export interface SituacaoEdital {
+  licitacaoId: number;
+  emAndamento: boolean;
+  trechos: number;
+  documentos: {
+    id: number;
+    titulo: string | null;
+    tipoNome: string | null;
+    /** Endereço original no PNCP (download). */
+    url: string;
+    status: StatusDocumento;
+    paginas: number | null;
+    erro: string | null;
+  }[];
+}
+
+export interface ResultadoBusca {
+  trechoId: number;
+  documentoId: number;
+  documento: string | null;
+  pagina: number;
+  texto: string;
+  pontuacao: number;
+  encontradoPor: ('palavras' | 'significado')[];
+}
+
 export interface Estatisticas {
   abertas: number;
   valorTotal: number;
@@ -65,8 +101,8 @@ export class ErroApi extends Error {
   }
 }
 
-async function obter<T>(caminho: string): Promise<T> {
-  const resposta = await fetch(`${API_URL}${caminho}`);
+async function obter<T>(caminho: string, init?: RequestInit): Promise<T> {
+  const resposta = await fetch(`${API_URL}${caminho}`, init);
   if (!resposta.ok) throw new ErroApi(resposta.status);
   return (await resposta.json()) as T;
 }
@@ -93,4 +129,26 @@ export async function buscarEstatisticas(): Promise<Estatisticas> {
   'use cache';
   cacheLife('minutes');
   return obter('/estatisticas');
+}
+
+/** Sem cache: a situação muda enquanto o worker lê o edital. */
+export function buscarSituacaoEdital(id: string): Promise<SituacaoEdital> {
+  return obter(`/licitacoes/${encodeURIComponent(id)}/edital`);
+}
+
+export function solicitarLeituraEdital(id: string): Promise<SituacaoEdital> {
+  return obter(`/licitacoes/${encodeURIComponent(id)}/edital`, { method: 'POST' });
+}
+
+export async function buscarNoEdital(id: string, pergunta: string): Promise<ResultadoBusca[]> {
+  const query = new URLSearchParams({ q: pergunta, limite: '6' });
+  const { resultados } = await obter<{ resultados: ResultadoBusca[] }>(
+    `/licitacoes/${encodeURIComponent(id)}/edital/busca?${query}`,
+  );
+  return resultados;
+}
+
+/** O PDF vem da API; o navegador o recebe por esta rota do próprio site. */
+export function urlPdfNaApi(documentoId: string): string {
+  return `${API_URL}/documentos/${encodeURIComponent(documentoId)}/pdf`;
 }

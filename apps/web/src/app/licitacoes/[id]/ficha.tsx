@@ -7,6 +7,7 @@ import {
   type FonteFicha,
   type PerguntaRespondida,
 } from '@/lib/api';
+import { empresaAtual } from '@/lib/empresa';
 import { AtualizarEnquanto } from './atualizar';
 import { BotaoGerarFicha, PerguntarAoEdital } from './formularios-ia';
 import { ProgressoDaFicha } from './progresso-ficha';
@@ -41,6 +42,8 @@ export async function AnaliseIa({ id }: { id: string }) {
     throw erro;
   });
   if (!situacao || !edital || !perguntas) return null;
+  // Com empresa cadastrada, a ficha mostra quais grupos de documentos ela já tem.
+  const empresa = (await empresaAtual().catch(() => null))?.empresa ?? null;
 
   // A ficha cita o documento pelo nome; o link precisa do id para abrir o PDF.
   const documentos: MapaDocumentos = new Map(
@@ -83,7 +86,11 @@ export async function AnaliseIa({ id }: { id: string }) {
       )}
 
       {analise && !situacao.emAndamento && (
-        <FichaEdital ficha={analise.ficha} documentos={documentos} />
+        <FichaEdital
+          ficha={analise.ficha}
+          documentos={documentos}
+          temDocumentos={empresa ? new Set(empresa.documentos) : null}
+        />
       )}
 
       {analise && (
@@ -129,9 +136,19 @@ function corDaNota(nota: number) {
   return 'bg-red-600';
 }
 
-function FichaEdital({ ficha, documentos }: { ficha: DadosFicha; documentos: MapaDocumentos }) {
+function FichaEdital({
+  ficha,
+  documentos,
+  temDocumentos,
+}: {
+  ficha: DadosFicha;
+  documentos: MapaDocumentos;
+  /** Categorias que a empresa diz ter; null = sem empresa cadastrada. */
+  temDocumentos: Set<string> | null;
+}) {
   const porCategoria = Object.entries(CATEGORIAS)
     .map(([categoria, titulo]) => ({
+      categoria,
       titulo,
       itens: ficha.documentosExigidos.filter((d) => d.categoria === categoria),
     }))
@@ -182,7 +199,22 @@ function FichaEdital({ ficha, documentos }: { ficha: DadosFicha; documentos: Map
           {porCategoria.length === 0 && <Vazio />}
           {porCategoria.map((g) => (
             <li key={g.titulo} className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-zinc-500">{g.titulo}</span>
+              <span className="flex items-center gap-2 text-xs font-medium text-zinc-500">
+                {g.titulo}
+                {temDocumentos && g.categoria !== 'outros' && (
+                  <span
+                    className={
+                      temDocumentos.has(g.categoria)
+                        ? 'rounded-full bg-emerald-100 px-1.5 text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-200'
+                        : 'rounded-full bg-red-100 px-1.5 text-red-900 dark:bg-red-900/30 dark:text-red-200'
+                    }
+                  >
+                    {temDocumentos.has(g.categoria)
+                      ? '✓ sua empresa tem'
+                      : '✗ sua empresa não marcou'}
+                  </span>
+                )}
+              </span>
               <ul className="flex flex-col gap-1">
                 {g.itens.map((d, i) => (
                   <Linha key={i} fonte={d} documentos={documentos}>

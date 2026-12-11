@@ -95,3 +95,27 @@ describe('criarModeloClaude', () => {
     await expect(criarModeloClaude(cliente).gerarFicha('texto')).rejects.toThrow(/incompleta/);
   });
 });
+
+describe('triagem', () => {
+  it('descreve empresa e licitações numeradas, marcando itens exclusivos de ME/EPP', async () => {
+    const { montarTriagem, textoDaLicitacao } = await import('./triagem.js');
+    const texto = montarTriagem(
+      { nome: 'Info Ltda', descricao: 'Vendemos notebooks e monitores.', mePequena: false },
+      [
+        {
+          objeto: 'Aquisição de notebooks',
+          orgao: 'Prefeitura X',
+          local: 'Itu/SP',
+          valorEstimado: 150000,
+          itens: [{ numero: 1, descricao: 'Notebook i5 16GB', exclusivaMeEpp: true }],
+        },
+      ],
+    );
+    expect(texto).toContain('porte="média ou grande"');
+    expect(texto).toContain('<licitacao numero="1" orgao="Prefeitura X" local="Itu/SP"');
+    expect(texto).toContain('item 1 (exclusivo ME/EPP): Notebook i5 16GB');
+    expect(textoDaLicitacao('Compra de  pneus', [{ descricao: 'Pneu 175/70' }])).toBe(
+      'Compra de pneus. Itens: Pneu 175/70',
+    );
+  });
+});

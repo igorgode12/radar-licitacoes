@@ -41,6 +41,9 @@ describe('Ficha e chat do edital (e2e)', () => {
     gerarFicha: async () => {
       throw new Error('não usado aqui');
     },
+    triar: async () => {
+      throw new Error('não usado aqui');
+    },
     responder: async (_pergunta, trechos) => {
       trechosRecebidos = trechos.length;
       return { resposta: proximaResposta, uso: calcularCusto(3_000, 200) };

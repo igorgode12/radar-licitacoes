@@ -20,3 +20,13 @@ export type ProgressoAnalise = {
   etapa: 'lendo_edital' | 'preparando' | 'analisando';
   paginas?: number;
 };
+
+/**
+ * Match entre empresas e licitações: indexar licitações novas (grátis, embeddings locais)
+ * e comparar com o perfil de cada empresa (triagem pelo LLM só nas mais parecidas).
+ */
+export const FILA_MATCH = 'match';
+
+export type MatchJob = { tipo: 'empresa'; empresaId: number } | { tipo: 'rodada' };
+
+export const idJobMatchEmpresa = (empresaId: number) => `match-empresa-${empresaId}`;

@@ -4,7 +4,10 @@ import { buscarEstatisticas, buscarFichasRecentes } from '@/lib/api';
 import { formatarDataHora, formatarMoedaCompacta, formatarNumero } from '@/lib/formatar';
 
 const etapas = [
-  { titulo: 'Encontra', texto: 'Busca as licitações abertas no PNCP a cada 12 horas.' },
+  {
+    titulo: 'Encontra',
+    texto: 'Busca as licitações abertas no PNCP e avisa quando uma combina com a sua empresa.',
+  },
   { titulo: 'Lê', texto: 'A IA lê o edital inteiro, página por página, por você.' },
   { titulo: 'Avalia', texto: 'Nota, prazos, documentos e riscos, cada um com a página do edital.' },
 ];

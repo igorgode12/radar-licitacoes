@@ -18,6 +18,7 @@ import {
   SISTEMA_FICHA,
   type ModeloLinguagem,
 } from './analista.js';
+import { montarTriagem, SISTEMA_TRIAGEM, triagemSchema, type Triagem } from './triagem.js';
 
 export function criarModeloClaude(cliente: Anthropic = new Anthropic()): ModeloLinguagem {
   async function chamar<T>(
@@ -59,6 +60,16 @@ export function criarModeloClaude(cliente: Anthropic = new Anthropic()): ModeloL
       return { ficha: dados, uso };
     },
 
+    async triar(empresa, licitacoes) {
+      const { dados, uso } = await chamar<Triagem>(
+        SISTEMA_TRIAGEM,
+        montarTriagem(empresa, licitacoes),
+        zodOutputFormat(triagemSchema),
+        8_000,
+      );
+      return { triagem: dados, uso };
+    },
+
     async responder(pergunta, trechos) {
       const { dados, uso } = await chamar<import('./analista.js').Resposta>(
         SISTEMA_CHAT,
@@ -75,5 +86,5 @@ export function criarModeloClaude(cliente: Anthropic = new Anthropic()): ModeloL
 export function criarModelo(apiKey: string | undefined): ModeloLinguagem {
   if (apiKey) return criarModeloClaude(new Anthropic({ apiKey }));
   const desligado = () => Promise.reject(new IaNaoConfigurada());
-  return { gerarFicha: desligado, responder: desligado };
+  return { gerarFicha: desligado, responder: desligado, triar: desligado };
 }

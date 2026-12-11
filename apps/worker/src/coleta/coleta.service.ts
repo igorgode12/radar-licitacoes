@@ -205,7 +205,8 @@ export class ColetaService {
 
       await tx
         .update(licitacao)
-        .set({ detalhadoEm: new Date() })
+        // indexadoEm = null: o índice de significado é refeito agora que os itens chegaram.
+        .set({ detalhadoEm: new Date(), indexadoEm: null })
         .where(and(eq(licitacao.id, licitacaoId)));
     });
 

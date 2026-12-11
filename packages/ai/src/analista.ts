@@ -158,6 +158,10 @@ export function montarTrechosChat(trechos: TrechoParaChat[]): string {
 /** O que o resto do sistema precisa de um LLM. O real usa a API do Claude; os testes usam um falso. */
 export interface ModeloLinguagem {
   gerarFicha(textoEdital: string): Promise<{ ficha: Ficha; uso: Uso }>;
+  triar(
+    empresa: import('./triagem.js').PerfilEmpresa,
+    licitacoes: import('./triagem.js').LicitacaoParaTriagem[],
+  ): Promise<{ triagem: import('./triagem.js').Triagem; uso: Uso }>;
   responder(pergunta: string, trechos: TrechoParaChat[]): Promise<{ resposta: Resposta; uso: Uso }>;
 }
 

@@ -48,20 +48,24 @@ pnpm dev            # web :3000, API :3001, worker
 
 ### API
 
-| Rota                                  | O que faz                                                                                                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /health`                         | Saúde da API, do banco e do Redis                                                                                                                      |
-| `GET /licitacoes`                     | Licitações abertas. Filtros: `busca` (sem diferenciar acentos), `uf`, `modalidade`, `valorMin`, `valorMax`, `encerraAte`, `ordem`, `pagina`, `tamanho` |
-| `GET /licitacoes/:id`                 | Detalhe com itens, documentos e link para o PNCP                                                                                                       |
-| `GET /estatisticas`                   | Totais por UF e modalidade, valor em disputa e última coleta                                                                                           |
-| `GET /licitacoes/:id/edital`          | Situação da leitura do edital (cada documento e quantos trechos)                                                                                       |
-| `POST /licitacoes/:id/edital`         | Pede a leitura do edital ao worker                                                                                                                     |
-| `GET /licitacoes/:id/edital/busca?q=` | Busca híbrida no edital: por palavras e por significado, com a página de cada trecho                                                                   |
-| `GET /licitacoes/:id/ficha`           | Ficha do edital gerada pela IA (ou a situação da geração)                                                                                              |
-| `POST /licitacoes/:id/ficha`          | Pede a ficha ao worker (fila `analises`)                                                                                                               |
-| `GET /licitacoes/:id/perguntas`       | Histórico do chat com o edital                                                                                                                         |
-| `POST /licitacoes/:id/perguntas`      | Chat: `{ "pergunta": "Qual a garantia?" }` → resposta com páginas citadas                                                                              |
-| `GET /documentos/:id/pdf`             | O PDF lido, para abrir no navegador (`#page=N`)                                                                                                        |
+| Rota                                         | O que faz                                                                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /health`                                | Saúde da API, do banco e do Redis                                                                                                                      |
+| `GET /licitacoes`                            | Licitações abertas. Filtros: `busca` (sem diferenciar acentos), `uf`, `modalidade`, `valorMin`, `valorMax`, `encerraAte`, `ordem`, `pagina`, `tamanho` |
+| `GET /licitacoes/:id`                        | Detalhe com itens, documentos e link para o PNCP                                                                                                       |
+| `GET /estatisticas`                          | Totais por UF e modalidade, valor em disputa e última coleta                                                                                           |
+| `GET /licitacoes/:id/edital`                 | Situação da leitura do edital (cada documento e quantos trechos)                                                                                       |
+| `POST /licitacoes/:id/edital`                | Pede a leitura do edital ao worker                                                                                                                     |
+| `GET /licitacoes/:id/edital/busca?q=`        | Busca híbrida no edital: por palavras e por significado, com a página de cada trecho                                                                   |
+| `GET /licitacoes/:id/ficha`                  | Ficha do edital gerada pela IA (ou a situação da geração)                                                                                              |
+| `POST /licitacoes/:id/ficha`                 | Pede a ficha ao worker (fila `analises`)                                                                                                               |
+| `GET /licitacoes/:id/perguntas`              | Histórico do chat com o edital                                                                                                                         |
+| `POST /licitacoes/:id/perguntas`             | Chat: `{ "pergunta": "Qual a garantia?" }` → resposta com páginas citadas                                                                              |
+| `POST /empresas`                             | Cadastro da empresa (sem senha): devolve a `chave` e dispara o match                                                                                   |
+| `GET/PUT /empresas/:chave`                   | Perfil, contador de avisos e situação da busca                                                                                                         |
+| `GET /empresas/:chave/oportunidades`         | Licitações que combinam (ou talvez), com o motivo dado pela IA                                                                                         |
+| `POST /empresas/:chave/oportunidades/vistas` | Zera o contador do sino                                                                                                                                |
+| `GET /documentos/:id/pdf`                    | O PDF lido, para abrir no navegador (`#page=N`)                                                                                                        |
 
 ### Coleta
 
@@ -97,6 +101,23 @@ Modelo: **Claude Haiku 5.5** (`claude-haiku-5-5`), o mais barato, pela API ofici
   novas chamadas quando o gasto do dia passa do teto. Custo medido em 5 editais reais: US$ 0,005 a 0,015 por ficha e ~US$ 0,0004 por pergunta. O texto do edital é limitado a ~210 mil caracteres para ficar abaixo de 100 mil tokens, a partir dos quais o Haiku cobra 5x mais.
 - **Sem chave, nada é cobrado:** sem `ANTHROPIC_API_KEY` a seção mostra "IA desligada". Os testes usam um modelo falso.
 
+### Match com a empresa (fase 3)
+
+A empresa se cadastra dizendo o que vende, os estados que atende, a faixa de valor, se é ME/EPP e quais
+grupos de documentos já tem. O match roda em duas etapas, para quase não gastar:
+
+1. **Filtro por significado (grátis):** cada licitação aberta (objeto + itens) vira um embedding local
+   (~27 mil em poucos minutos); o perfil da empresa também. O pgvector traz as 30 mais parecidas no
+   estado e na faixa de valor da empresa. A nota do e5 é comprimida (quase tudo acima de 0,80), então o
+   filtro vale pela ordem, com um piso de 0,86.
+2. **Triagem pelo LLM:** o Haiku lê essas candidatas em lotes de 10 e decide `combina`, `talvez` ou
+   `nao_combina`, com o motivo e os itens que a empresa poderia fornecer. Custo medido: **US$ 0,0024
+   para 30 licitações**. Na avaliação real, descartou credenciamentos de torno e solda, pavimentação e
+   playgrounds que o filtro por significado tinha achado parecidos com "informática".
+
+A cada 30 minutos o worker indexa as licitações novas e compara só elas com cada empresa; o que combina
+acende o sino. Na ficha do edital, cada grupo de documentos exigidos mostra se a empresa já tem.
+
 Para ligar: crie uma conta no [Claude Console](https://platform.claude.com), defina um limite de gasto, gere uma chave e
 coloque em `ANTHROPIC_API_KEY` no `.env`.
 
@@ -116,7 +137,7 @@ coloque em `ANTHROPIC_API_KEY` no `.env`.
 - [x] **Fase 0** — Fundação: monorepo, Docker, CI
 - [x] **Fase 1** — Coleta de dados do PNCP: varredura das licitações abertas, itens e documentos, API com filtros e telas de listagem e detalhe
 - [x] **Fase 2** — Leitura de editais: download, texto por página, trechos, embeddings locais e busca híbrida com citação de página
-- [x] **Fase 3** — Análise com IA: ficha estruturada com página de origem e chat com o edital (Claude Haiku 5.5)
+- [x] **Fase 3** — Análise com IA: ficha estruturada com página de origem, chat com o edital e match empresa × licitação com avisos (Claude Haiku 5.5)
 - [ ] **Fase 4** — Avaliação da IA (evals no CI)
 - [ ] **Fase 5** — Servidor MCP e alertas
 - [ ] **Fase 6** — Lançamento público

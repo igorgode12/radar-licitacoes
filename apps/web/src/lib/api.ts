@@ -101,7 +101,7 @@ export class ErroApi extends Error {
   }
 }
 
-async function obter<T>(caminho: string, init?: RequestInit): Promise<T> {
+export async function obter<T>(caminho: string, init?: RequestInit): Promise<T> {
   const resposta = await fetch(`${API_URL}${caminho}`, init);
   if (!resposta.ok) throw new ErroApi(resposta.status);
   return (await resposta.json()) as T;
@@ -221,19 +221,25 @@ export function buscarPerguntas(id: string): Promise<PerguntaRespondida[]> {
 }
 
 /** Pedidos à IA devolvem a mensagem de erro da API (IA desligada, limite do dia...). */
-async function enviar<T>(
+export async function enviar<T>(
   caminho: string,
   corpo?: unknown,
+  metodo: 'POST' | 'PUT' = 'POST',
 ): Promise<{ ok: true; dados: T } | { ok: false; mensagem: string }> {
   const resposta = await fetch(`${API_URL}${caminho}`, {
-    method: 'POST',
+    method: metodo,
     headers: corpo ? { 'content-type': 'application/json' } : undefined,
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
   const dados = (await resposta.json().catch(() => null)) as
-    (T & { message?: string | string[] }) | null;
+    (T & { message?: string | string[]; erros?: { mensagem: string }[] }) | null;
   if (resposta.ok) return { ok: true, dados: dados as T };
-  const mensagem = Array.isArray(dados?.message) ? dados.message.join(' ') : dados?.message;
+  // Erros de validação trazem a lista campo a campo: mostra as mensagens.
+  const mensagem = dados?.erros?.length
+    ? dados.erros.map((e) => e.mensagem).join(' · ')
+    : Array.isArray(dados?.message)
+      ? dados.message.join(' ')
+      : dados?.message;
   return { ok: false, mensagem: mensagem ?? `A API respondeu ${resposta.status}` };
 }
 

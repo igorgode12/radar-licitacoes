@@ -13,6 +13,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -58,6 +59,12 @@ export const licitacao = pgTable(
     coletadoEm: agora(),
     /** Quando itens e documentos foram buscados pela última vez. */
     detalhadoEm: timestamp({ withTimezone: true }),
+    /**
+     * Embedding de objeto + itens (multilingual-e5-small), usado para achar licitações
+     * parecidas com o que uma empresa vende. Refeito quando os itens chegam.
+     */
+    embedding: vector({ dimensions: 384 }),
+    indexadoEm: timestamp({ withTimezone: true }),
   },
   (t) => [
     uniqueIndex('licitacao_numero_controle_pncp_uk').on(t.numeroControlePncp),
@@ -65,6 +72,10 @@ export const licitacao = pgTable(
     index('licitacao_uf_idx').on(t.uf),
     index('licitacao_modalidade_idx').on(t.modalidadeId),
     index('licitacao_valor_idx').on(t.valorEstimado),
+    index('licitacao_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
+    index('licitacao_pendente_indexacao_idx')
+      .on(t.id)
+      .where(sql`${t.indexadoEm} is null`),
     index('licitacao_pendente_detalhe_idx')
       .on(t.id)
       .where(sql`${t.detalhadoEm} is null`),
@@ -153,6 +164,72 @@ export const trecho = pgTable(
   ],
 );
 
+/**
+ * Empresa que quer vender para o governo. Sem senha (projeto de demonstração):
+ * quem tem a `chave` (guardada num cookie) acessa o perfil.
+ */
+export const empresa = pgTable('empresa', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  chave: text().notNull().unique(),
+  nome: text().notNull(),
+  /** O que a empresa vende ou faz, em texto livre. É a base do match. */
+  descricao: text().notNull(),
+  /** Estados atendidos; vazio = Brasil todo. */
+  ufs: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  valorMinimo: numeric({ precision: 18, scale: 2, mode: 'number' }),
+  valorMaximo: numeric({ precision: 18, scale: 2, mode: 'number' }),
+  /** Micro ou pequena empresa: tem preferência em muitas licitações. */
+  mePequena: boolean().notNull().default(true),
+  /** Grupos de documentos que a empresa já tem (mesmas categorias da ficha do edital). */
+  documentos: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  embedding: vector({ dimensions: 384 }),
+  criadoEm: agora(),
+  atualizadoEm: agora(),
+  /** Até quando as licitações já foram comparadas com este perfil. */
+  comparadoAte: timestamp({ withTimezone: true }),
+});
+
+/** Licitação comparada com uma empresa: o veredito da IA e se o aviso já foi visto. */
+export const oportunidade = pgTable(
+  'oportunidade',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    empresaId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => empresa.id, { onDelete: 'cascade' }),
+    licitacaoId: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => licitacao.id, { onDelete: 'cascade' }),
+    /** Parecença por significado (0 a 1) do filtro gratuito. */
+    similaridade: real().notNull(),
+    /** combina | talvez | nao_combina */
+    veredito: text().notNull(),
+    motivo: text().notNull(),
+    /** Números dos itens que a empresa poderia fornecer. */
+    itens: integer()
+      .array()
+      .notNull()
+      .default(sql`'{}'::integer[]`),
+    modelo: text().notNull(),
+    tokensEntrada: integer().notNull(),
+    tokensSaida: integer().notNull(),
+    custoUsd: numeric({ precision: 10, scale: 6, mode: 'number' }).notNull(),
+    criadoEm: agora(),
+    /** null = aviso ainda não visto (conta no sino). */
+    vistaEm: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('oportunidade_uk').on(t.empresaId, t.licitacaoId),
+    index('oportunidade_empresa_idx').on(t.empresaId, t.criadoEm),
+  ],
+);
+
 /** Ficha do edital gerada pela IA: uma por licitação, reaproveitada por todos. */
 export const analiseEdital = pgTable('analise_edital', {
   id: bigserial({ mode: 'number' }).primaryKey(),
@@ -233,6 +310,8 @@ export type NovoItemLicitacao = typeof itemLicitacao.$inferInsert;
 export type Documento = typeof documento.$inferSelect;
 export type NovoDocumento = typeof documento.$inferInsert;
 export type AnaliseEdital = typeof analiseEdital.$inferSelect;
+export type Empresa = typeof empresa.$inferSelect;
+export type Oportunidade = typeof oportunidade.$inferSelect;
 export type PerguntaEdital = typeof perguntaEdital.$inferSelect;
 export type Trecho = typeof trecho.$inferSelect;
 export type NovoTrecho = typeof trecho.$inferInsert;

@@ -70,6 +70,9 @@ describe('AnalisesService (integração com PostgreSQL)', () => {
       textosRecebidos.push(texto);
       return { ficha: fichaExemplo, uso: calcularCusto(30_000, 4_000) };
     },
+    triar: async () => {
+      throw new Error('não usado aqui');
+    },
     responder: async () => {
       throw new Error('não usado aqui');
     },

@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { empresaAtual } from '@/lib/empresa';
+import { Marca } from './marca';
 
 /** Barra do topo: navegação e o sino de oportunidades da empresa deste navegador. */
 export function Cabecalho() {
   return (
-    <header className="border-b border-zinc-200 dark:border-zinc-800">
+    <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/85 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/85">
       <nav className="mx-auto flex w-full max-w-4xl items-center gap-5 px-6 py-3 text-sm">
-        <Link href="/" className="font-semibold">
-          Radar de Licitações
+        <Link href="/" aria-label="Faro, página inicial">
+          <Marca />
         </Link>
         <Link href="/licitacoes" className="text-zinc-600 hover:underline dark:text-zinc-400">
           Licitações abertas
@@ -29,7 +30,7 @@ async function MenuEmpresa() {
     return (
       <Link
         href="/empresa"
-        className="rounded-lg bg-violet-700 px-3 py-1.5 font-medium text-white hover:bg-violet-600"
+        className="rounded-lg bg-marca px-3 py-1.5 font-medium text-white hover:opacity-90"
       >
         Cadastrar minha empresa
       </Link>

@@ -11,7 +11,7 @@ import {
   prazoRestante,
 } from '@/lib/formatar';
 
-export const metadata: Metadata = { title: 'Licitações abertas · Radar de Licitações' };
+export const metadata: Metadata = { title: 'Licitações abertas' };
 
 type Params = Record<string, string | string[] | undefined>;
 const CAMPOS = ['busca', 'uf', 'modalidade', 'valorMin', 'valorMax', 'ordem', 'pagina'] as const;

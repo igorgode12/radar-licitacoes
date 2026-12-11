@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { buscarEstatisticas, buscarFichasRecentes } from '@/lib/api';
+import { Marca } from '@/components/marca';
 import { formatarDataHora, formatarMoedaCompacta, formatarNumero } from '@/lib/formatar';
 
 const etapas = [
@@ -16,20 +17,32 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-10 px-6 py-16">
       <div className="flex flex-col gap-4">
-        <span className="w-fit rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
-          Projeto de portfólio · IA lendo editais de verdade
-        </span>
-        <h1 className="text-4xl font-semibold tracking-tight">Radar de Licitações</h1>
+        <Marca grande />
+        <h1 className="max-w-2xl text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
+          Sua empresa pode vender para o governo.{' '}
+          <span className="text-marca dark:text-sinal">O Faro encontra onde.</span>
+        </h1>
         <p className="max-w-xl text-lg text-zinc-600 dark:text-zinc-400">
-          Agentes de IA que encontram licitações públicas para a sua empresa, leem o edital e dizem
-          se vale a pena participar.
+          IA que encontra as licitações públicas que combinam com o que você vende, lê o edital
+          inteiro e diz se vale a pena participar, com a página de cada informação.
         </p>
-        <Link
-          href="/licitacoes"
-          className="w-fit rounded-lg bg-zinc-900 px-5 py-3 font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          Ver licitações abertas
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/empresa"
+            className="rounded-lg bg-marca px-5 py-3 font-medium text-white shadow-sm hover:opacity-90"
+          >
+            Cadastrar minha empresa
+          </Link>
+          <Link
+            href="/licitacoes"
+            className="rounded-lg border border-zinc-300 px-5 py-3 font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            Ver licitações abertas
+          </Link>
+        </div>
+        <span className="text-xs text-zinc-500">
+          Projeto de portfólio · dados reais do Portal Nacional de Contratações Públicas
+        </span>
       </div>
 
       <Suspense

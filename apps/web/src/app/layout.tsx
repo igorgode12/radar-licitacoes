@@ -14,9 +14,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Radar de Licitações',
+  title: {
+    default: 'Faro · licitações que combinam com a sua empresa',
+    template: '%s · Faro',
+  },
   description:
-    'Agentes de IA que encontram licitações públicas, leem o edital e dizem se vale participar.',
+    'IA que encontra licitações públicas para a sua empresa, lê o edital e diz se vale participar.',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

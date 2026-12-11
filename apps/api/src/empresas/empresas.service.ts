@@ -140,23 +140,41 @@ export class EmpresasService implements OnApplicationShutdown {
       .where(eq(empresa.chave, chave));
     if (!e) return null;
 
-    const [[{ novas } = { novas: 0 }], [{ total } = { total: 0 }], job] = await Promise.all([
-      this.db
-        .select({ novas: count() })
-        .from(oportunidade)
-        .where(and(eq(oportunidade.empresaId, e.id), isNull(oportunidade.vistaEm))),
-      this.db
-        .select({ total: count() })
-        .from(oportunidade)
-        .where(and(eq(oportunidade.empresaId, e.id), ne(oportunidade.veredito, 'nao_combina'))),
-      this.fila.getJob(idJobMatchEmpresa(e.id)),
-    ]);
+    const [[{ novas } = { novas: 0 }], [{ total } = { total: 0 }], job, porVeredito, [abertas]] =
+      await Promise.all([
+        this.db
+          .select({ novas: count() })
+          .from(oportunidade)
+          .where(and(eq(oportunidade.empresaId, e.id), isNull(oportunidade.vistaEm))),
+        this.db
+          .select({ total: count() })
+          .from(oportunidade)
+          .where(and(eq(oportunidade.empresaId, e.id), ne(oportunidade.veredito, 'nao_combina'))),
+        this.fila.getJob(idJobMatchEmpresa(e.id)),
+        this.db
+          .select({ veredito: oportunidade.veredito, n: count() })
+          .from(oportunidade)
+          .where(eq(oportunidade.empresaId, e.id))
+          .groupBy(oportunidade.veredito),
+        this.db
+          .select({ n: count() })
+          .from(licitacao)
+          .where(sql`${licitacao.dataEncerramentoProposta} > now()`),
+      ]);
+    const vereditos = Object.fromEntries(porVeredito.map((v) => [v.veredito, v.n]));
     const estado = job ? await job.getState() : 'unknown';
     return {
       ...e,
       oportunidadesNovas: novas,
       oportunidades: total,
       procurando: ['waiting', 'active', 'delayed', 'prioritized'].includes(estado),
+      /** O caminho do match: todas as abertas → parecidas (filtro grátis) → aprovadas pela IA. */
+      funil: {
+        abertas: abertas?.n ?? 0,
+        analisadas: porVeredito.reduce((soma, v) => soma + v.n, 0),
+        combinam: vereditos.combina ?? 0,
+        talvez: vereditos.talvez ?? 0,
+      },
       erroBusca: estado === 'failed' ? (job?.failedReason ?? 'A busca falhou.') : null,
     };
   }

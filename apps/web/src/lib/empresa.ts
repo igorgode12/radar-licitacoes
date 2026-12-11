@@ -14,6 +14,7 @@ export interface Empresa extends PerfilEmpresa {
   oportunidades: number;
   procurando: boolean;
   erroBusca: string | null;
+  funil: { abertas: number; analisadas: number; combinam: number; talvez: number };
   comparadoAte: string | null;
 }
 

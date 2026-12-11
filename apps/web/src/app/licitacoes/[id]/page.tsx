@@ -24,6 +24,9 @@ export default function LicitacaoPage(props: PageProps<'/licitacoes/[id]'>) {
       >
         <SecaoAnalise params={props.params} />
       </Suspense>
+      <Suspense fallback={null}>
+        <Itens params={props.params} />
+      </Suspense>
       <Suspense
         fallback={<div className="h-40 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />}
       >
@@ -54,7 +57,7 @@ async function Detalhe({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>
   const temBeneficio = l.itens.some((i) => beneficioReal(i.beneficio));
 
   return (
-    <article className="flex flex-col gap-8">
+    <article className="flex flex-col gap-5">
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-zinc-100 px-2 py-0.5 dark:bg-zinc-800">
@@ -93,61 +96,77 @@ async function Detalhe({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>
         <Dado rotulo="Modo de disputa" valor={l.modoDisputa ?? '—'} />
         <Dado rotulo="Situação" valor={l.situacao ?? '—'} />
       </dl>
+    </article>
+  );
+}
 
-      {l.informacaoComplementar && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-medium">Informação complementar</h2>
-          <p className="whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">
-            {l.informacaoComplementar}
-          </p>
-        </section>
-      )}
-
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium">Itens ({l.itens.length})</h2>
-        {l.itens.length === 0 ? (
-          <Pendente detalhado={Boolean(l.detalhadoEm)} oQue="os itens" />
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-zinc-50 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-                <tr>
-                  <th className="px-3 py-2 font-medium">#</th>
-                  <th className="px-3 py-2 font-medium">Descrição</th>
-                  <th className="px-3 py-2 text-right font-medium">Qtd.</th>
-                  <th className="px-3 py-2 text-right font-medium">Valor unit.</th>
-                </tr>
-              </thead>
-              <tbody>
-                {l.itens.map((item) => (
-                  <tr
-                    key={item.numeroItem}
-                    className="border-t border-zinc-200 dark:border-zinc-800"
-                  >
-                    <td className="px-3 py-2 align-top text-zinc-500">{item.numeroItem}</td>
-                    <td className="px-3 py-2">
-                      <span className="line-clamp-3">{item.descricao}</span>
-                      {beneficioReal(item.beneficio) && (
-                        <span className="text-xs text-emerald-700 dark:text-emerald-400">
-                          {item.beneficio}
-                        </span>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right align-top">
-                      {item.quantidade === null ? '—' : formatarNumero(item.quantidade)}{' '}
-                      {item.unidadeMedida}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right align-top">
-                      {formatarMoeda(item.valorUnitarioEstimado)}
-                    </td>
+/** Itens e informações extras: recolhidos, para a análise da IA ficar no alto da página. */
+async function Itens({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>) {
+  const { id } = await params;
+  const l = await buscarLicitacao(id);
+  if (!l) return null;
+  return (
+    <section className="flex flex-col gap-3">
+      <details className="group rounded-xl border border-zinc-200 dark:border-zinc-800">
+        <summary className="flex cursor-pointer list-none items-center justify-between p-4 font-medium">
+          <span>
+            O que está sendo comprado{' '}
+            <span className="font-normal text-zinc-500">({l.itens.length} itens)</span>
+          </span>
+          <span className="text-zinc-400 transition group-open:rotate-180">▾</span>
+        </summary>
+        <div className="flex flex-col gap-4 px-4 pb-4">
+          {l.itens.length === 0 ? (
+            <Pendente detalhado={Boolean(l.detalhadoEm)} oQue="os itens" />
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-zinc-50 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">#</th>
+                    <th className="px-3 py-2 font-medium">Descrição</th>
+                    <th className="px-3 py-2 text-right font-medium">Qtd.</th>
+                    <th className="px-3 py-2 text-right font-medium">Valor unit.</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
+                </thead>
+                <tbody>
+                  {l.itens.map((item) => (
+                    <tr
+                      key={item.numeroItem}
+                      className="border-t border-zinc-200 dark:border-zinc-800"
+                    >
+                      <td className="px-3 py-2 align-top text-zinc-500">{item.numeroItem}</td>
+                      <td className="px-3 py-2">
+                        <span className="line-clamp-3">{item.descricao}</span>
+                        {beneficioReal(item.beneficio) && (
+                          <span className="text-xs text-emerald-700 dark:text-emerald-400">
+                            {item.beneficio}
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right align-top">
+                        {item.quantidade === null ? '—' : formatarNumero(item.quantidade)}{' '}
+                        {item.unidadeMedida}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right align-top">
+                        {formatarMoeda(item.valorUnitarioEstimado)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {l.informacaoComplementar && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-sm font-medium">Informação complementar</h3>
+              <p className="whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">
+                {l.informacaoComplementar}
+              </p>
+            </div>
+          )}
+        </div>
+      </details>
       <p className="text-sm">
         <a
           href={l.linkPncp}
@@ -158,7 +177,7 @@ async function Detalhe({ params }: Pick<PageProps<'/licitacoes/[id]'>, 'params'>
           Ver no Portal Nacional de Contratações Públicas ↗
         </a>
       </p>
-    </article>
+    </section>
   );
 }
 

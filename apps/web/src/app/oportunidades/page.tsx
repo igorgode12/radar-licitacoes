@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { buscarOportunidades, empresaAtual, type Oportunidade } from '@/lib/empresa';
-import { formatarMoedaCompacta, prazoRestante } from '@/lib/formatar';
+import { formatarMoedaCompacta, formatarNumero, prazoRestante } from '@/lib/formatar';
 import { AtualizarEnquanto } from '../licitacoes/[id]/atualizar';
 import { MarcarVistas } from './marcar-vistas';
 
@@ -49,7 +49,10 @@ async function Conteudo() {
 
       {empresa.procurando && (
         <div className="flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50/60 p-4 text-sm dark:border-violet-900/60 dark:bg-violet-950/30">
-          <span className="h-3 w-3 animate-ping rounded-full bg-violet-600" />
+          <span className="relative flex h-3 w-3">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-500 opacity-75" />
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-violet-600" />
+          </span>
           <span>
             <strong>A IA está procurando.</strong> Primeiro compara seu perfil com todas as
             licitações abertas pelo significado (sem custo); depois lê as mais parecidas e decide se
@@ -57,6 +60,8 @@ async function Conteudo() {
           </span>
         </div>
       )}
+
+      {empresa.funil.analisadas > 0 && <Funil {...empresa.funil} procurando={empresa.procurando} />}
 
       {empresa.erroBusca && !empresa.procurando && (
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-200">
@@ -137,5 +142,65 @@ function Cartao({ o }: { o: Oportunidade }) {
         )}
       </p>
     </Link>
+  );
+}
+
+/**
+ * O diferencial do match em uma imagem: um filtro sem custo (busca por significado) reduz
+ * milhares de licitações a poucas dezenas, e só essas a IA lê.
+ */
+function Funil({
+  abertas,
+  analisadas,
+  combinam,
+  talvez,
+  procurando,
+}: {
+  abertas: number;
+  analisadas: number;
+  combinam: number;
+  talvez: number;
+  procurando: boolean;
+}) {
+  const etapas = [
+    {
+      numero: formatarNumero(abertas),
+      rotulo: 'licitações abertas no Brasil',
+      detalhe: 'dados públicos do PNCP',
+      cor: 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100',
+    },
+    {
+      numero: formatarNumero(analisadas),
+      rotulo: 'parecidas com o que vocês vendem',
+      detalhe: 'busca por significado, sem custo',
+      cor: 'bg-violet-100 text-violet-950 dark:bg-violet-950/60 dark:text-violet-100',
+    },
+    {
+      numero: formatarNumero(combinam),
+      rotulo: 'combinam de verdade',
+      detalhe: talvez > 0 ? `a IA leu cada uma · +${talvez} podem interessar` : 'a IA leu cada uma',
+      cor: 'bg-emerald-600 text-white',
+    },
+  ];
+  return (
+    <section
+      aria-label="Como a IA chegou a esta lista"
+      className={`grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-stretch ${procurando ? 'opacity-70' : ''}`}
+    >
+      {etapas.map((e, i) => (
+        <div key={e.rotulo} className="contents">
+          {i > 0 && (
+            <span aria-hidden className="hidden self-center text-xl text-zinc-400 sm:block">
+              →
+            </span>
+          )}
+          <div className={`flex flex-col rounded-xl px-4 py-3 ${e.cor}`}>
+            <span className="text-3xl font-semibold tabular-nums">{e.numero}</span>
+            <span className="text-sm font-medium">{e.rotulo}</span>
+            <span className="text-xs opacity-75">{e.detalhe}</span>
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }

@@ -1,6 +1,7 @@
 import {
   ErroApi,
   buscarFicha,
+  buscarLicitacao,
   buscarPerguntas,
   buscarSituacaoEdital,
   type Ficha as DadosFicha,
@@ -8,6 +9,7 @@ import {
   type PerguntaRespondida,
 } from '@/lib/api';
 import { empresaAtual } from '@/lib/empresa';
+import { formatarDataHora, formatarMoeda, prazoRestante } from '@/lib/formatar';
 import { AtualizarEnquanto } from './atualizar';
 import { BotaoGerarFicha, PerguntarAoEdital } from './formularios-ia';
 import { ProgressoDaFicha } from './progresso-ficha';
@@ -44,6 +46,7 @@ export async function AnaliseIa({ id }: { id: string }) {
   if (!situacao || !edital || !perguntas) return null;
   // Com empresa cadastrada, a ficha mostra quais grupos de documentos ela já tem.
   const empresa = (await empresaAtual().catch(() => null))?.empresa ?? null;
+  const licitacao = await buscarLicitacao(id);
 
   // A ficha cita o documento pelo nome; o link precisa do id para abrir o PDF.
   const documentos: MapaDocumentos = new Map(
@@ -90,6 +93,8 @@ export async function AnaliseIa({ id }: { id: string }) {
           ficha={analise.ficha}
           documentos={documentos}
           temDocumentos={empresa ? new Set(empresa.documentos) : null}
+          valorEstimado={licitacao?.valorEstimado ?? null}
+          encerramento={licitacao?.dataEncerramentoProposta ?? null}
         />
       )}
 
@@ -140,11 +145,15 @@ function FichaEdital({
   ficha,
   documentos,
   temDocumentos,
+  valorEstimado,
+  encerramento,
 }: {
   ficha: DadosFicha;
   documentos: MapaDocumentos;
   /** Categorias que a empresa diz ter; null = sem empresa cadastrada. */
   temDocumentos: Set<string> | null;
+  valorEstimado: number | null;
+  encerramento: string | null;
 }) {
   const porCategoria = Object.entries(CATEGORIAS)
     .map(([categoria, titulo]) => ({
@@ -156,13 +165,23 @@ function FichaEdital({
 
   return (
     <div className="flex flex-col gap-5">
+      <Veredito ficha={ficha} />
+
+      <dl className="grid gap-2 sm:grid-cols-3">
+        <Destaque rotulo="Valor estimado" valor={formatarMoeda(valorEstimado)} />
+        <Destaque
+          rotulo="Propostas até"
+          valor={formatarDataHora(encerramento)}
+          detalhe={prazoRestante(encerramento)}
+        />
+        <Destaque
+          rotulo="Pequena empresa (ME/EPP)"
+          valor={ficha.beneficioMeEpp.existe ? 'Tem preferência' : 'Sem benefício'}
+          positivo={ficha.beneficioMeEpp.existe}
+        />
+      </dl>
+
       <div className="flex gap-4">
-        <div
-          className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl text-white ${corDaNota(ficha.nota)}`}
-        >
-          <span className="text-2xl leading-none font-semibold">{ficha.nota}</span>
-          <span className="text-[10px] opacity-90">de 10</span>
-        </div>
         <div className="flex flex-col gap-1">
           <p className="text-sm text-zinc-900 dark:text-zinc-100">{ficha.resumo}</p>
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
@@ -246,6 +265,61 @@ function FichaEdital({
           ))}
         </Bloco>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A resposta à pergunta "vale a pena?" em uma frase, a partir da nota e do risco mais grave.
+ * Determinística (sem nova chamada à IA): vale também para fichas já geradas.
+ */
+function Veredito({ ficha }: { ficha: DadosFicha }) {
+  const ordem = { alta: 0, media: 1, baixa: 2 } as const;
+  const principal = [...ficha.riscos].sort((a, b) => ordem[a.gravidade] - ordem[b.gravidade])[0];
+  const titulo =
+    ficha.nota >= 7
+      ? 'Vale a pena participar'
+      : ficha.nota >= 4
+        ? 'Vale tentar, com atenção'
+        : 'Difícil para uma pequena empresa';
+  return (
+    <div className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-sm dark:bg-zinc-900">
+      <div
+        className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl text-white ${corDaNota(ficha.nota)}`}
+      >
+        <span className="text-2xl leading-none font-semibold">{ficha.nota}</span>
+        <span className="text-[10px] opacity-90">de 10</span>
+      </div>
+      <div className="flex flex-col gap-0.5">
+        <p className="text-lg leading-snug font-semibold">{titulo}</p>
+        {principal && (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Principal ponto de atenção: {principal.risco.replace(/\.$/, '').toLowerCase()}.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Destaque({
+  rotulo,
+  valor,
+  detalhe,
+  positivo,
+}: {
+  rotulo: string;
+  valor: string;
+  detalhe?: string;
+  positivo?: boolean;
+}) {
+  return (
+    <div className="rounded-lg border border-zinc-200 bg-white/60 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900/60">
+      <dt className="text-xs text-zinc-500">{rotulo}</dt>
+      <dd className={`font-medium ${positivo ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>
+        {valor}
+      </dd>
+      {detalhe && <dd className="text-xs text-zinc-500">{detalhe}</dd>}
     </div>
   );
 }

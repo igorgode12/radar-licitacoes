@@ -125,9 +125,32 @@ function Documentos({ situacao }: { situacao: SituacaoEdital }) {
   if (situacao.documentos.length === 0) {
     return <p className="text-sm text-zinc-500">Nenhum documento publicado ainda.</p>;
   }
+  // Atas, propostas, cópias...: não trazem regras da compra; ficam recolhidos.
+  const secundarios = new Set(['ignorado', 'duplicado']);
+  const principais = situacao.documentos.filter((d) => !secundarios.has(d.status));
+  const outros = situacao.documentos.filter((d) => secundarios.has(d.status));
+  return (
+    <div className="flex flex-col gap-2">
+      <ListaDocumentos documentos={principais} />
+      {outros.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-zinc-500 hover:underline">
+            Ver mais {outros.length} documentos que não trazem regras da compra (atas, propostas,
+            cópias)
+          </summary>
+          <div className="mt-2">
+            <ListaDocumentos documentos={outros} />
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function ListaDocumentos({ documentos }: { documentos: SituacaoEdital['documentos'] }) {
   return (
     <ul className="flex flex-col gap-2 text-sm">
-      {situacao.documentos.map((d) => {
+      {documentos.map((d) => {
         const rotulo = ROTULOS[d.status] ?? ROTULOS.pendente;
         return (
           <li key={d.id} className="flex flex-wrap items-center gap-2">

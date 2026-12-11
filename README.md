@@ -1,6 +1,8 @@
-# Radar de Licitações
+<p><img src="apps/web/src/app/icon.svg" width="48" alt="" /></p>
 
-Agentes de IA que encontram licitações públicas para a sua empresa, leem o edital inteiro e dizem se vale a pena participar.
+# Faro · Radar de Licitações
+
+**Sua empresa pode vender para o governo. O Faro encontra onde.** IA que encontra licitações públicas que combinam com a sua empresa, lê o edital inteiro e diz se vale a pena participar.
 
 > 🚧 Em construção — fase 2 concluída (leitura de editais com busca híbrida). Planejamento completo em [docs/PLANEJAMENTO.md](docs/PLANEJAMENTO.md).
 
